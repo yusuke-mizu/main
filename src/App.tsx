@@ -29,6 +29,25 @@ import {
   Activity,
   ArrowUpRight,
   Circle,
+  LogIn,
+  Plus,
+  BarChart3,
+  ListTodo,
+  Mail,
+  Lock,
+  Eye,
+  Sparkles,
+  ArrowLeft,
+  Download,
+  Send,
+  UserPlus,
+  MapPin,
+  Phone,
+  Target,
+  Lightbulb,
+  Scale,
+  TrendingDown,
+  Briefcase,
 } from "lucide-react";
 
 // ─── Utility ───────────────────────────────────────────────────────────────
@@ -191,17 +210,36 @@ function Select({
   );
 }
 
+function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
+  return <label className={cn("text-sm font-medium leading-none", className)} {...props} />;
+}
+
 // ─── Types & Mock Data ─────────────────────────────────────────────────────
 
 type RiskLevel = "高" | "中" | "低";
 type Plan = "スタンダード" | "プレミアム" | "エンタープライズ";
-type Page = "dashboard" | "clients" | "detail" | "audit" | "timeline";
+type Page =
+  | "login"
+  | "dashboard"
+  | "clients"
+  | "detail"
+  | "audit"
+  | "audit-detail"
+  | "tasks"
+  | "notifications"
+  | "register"
+  | "report"
+  | "timeline";
 type DetailTab = "概要" | "勤怠" | "給与" | "社会保険" | "AI監査";
+type TaskStatus = "未着手" | "対応中" | "完了";
+type TaskPriority = "高" | "中" | "低";
 
 interface Client {
   id: string;
   name: string;
   contact: string;
+  contactEmail: string;
+  contactPhone: string;
   employees: number;
   plan: Plan;
   risk: RiskLevel;
@@ -209,14 +247,37 @@ interface Client {
   address: string;
   contractStart: string;
   riskScore: number;
+  industry: string;
+  corporateNumber: string;
 }
 
 interface AuditFinding {
   id: string;
   clientId: string;
+  title: string;
   message: string;
   risk: RiskLevel;
   resolved: boolean;
+  category: string;
+  detectedAt: string;
+  description: string;
+  recommendation: string;
+  legalBasis: string;
+  evidence: string[];
+  impact: string;
+}
+
+interface Task {
+  id: string;
+  title: string;
+  clientId: string;
+  findingId?: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  dueDate: string;
+  assignee: string;
+  description: string;
+  createdAt: string;
 }
 
 interface TimelineEntry {
@@ -231,8 +292,12 @@ interface TimelineEntry {
 interface Notification {
   id: string;
   title: string;
+  body: string;
   time: string;
   type: "alert" | "info" | "task";
+  read: boolean;
+  clientId?: string;
+  findingId?: string;
 }
 
 interface ScheduleItem {
@@ -243,28 +308,102 @@ interface ScheduleItem {
   type: string;
 }
 
+interface NavParams {
+  clientId?: string;
+  findingId?: string;
+  detailTab?: DetailTab;
+  taskId?: string;
+}
+
 const CLIENTS: Client[] = [
-  { id: "1", name: "株式会社テクノソリューション", contact: "田中 太郎", employees: 85, plan: "プレミアム", risk: "高", lastContact: "2026/08/01", address: "東京都渋谷区神南1-2-3", contractStart: "2023/04/01", riskScore: 87 },
-  { id: "2", name: "有限会社さくら工業", contact: "佐藤 花子", employees: 32, plan: "スタンダード", risk: "中", lastContact: "2026/07/28", address: "大阪府大阪市北区梅田2-4-1", contractStart: "2022/10/15", riskScore: 62 },
-  { id: "3", name: "合同会社グリーンライフ", contact: "鈴木 一郎", employees: 12, plan: "スタンダード", risk: "低", lastContact: "2026/08/03", address: "神奈川県横浜市西区みなとみらい3-5-1", contractStart: "2024/01/20", riskScore: 28 },
-  { id: "4", name: "株式会社フューチャーワークス", contact: "高橋 美咲", employees: 156, plan: "エンタープライズ", risk: "高", lastContact: "2026/07/25", address: "東京都港区六本木6-10-1", contractStart: "2021/06/01", riskScore: 91 },
-  { id: "5", name: "株式会社アトリエデザイン", contact: "伊藤 健太", employees: 24, plan: "スタンダード", risk: "低", lastContact: "2026/08/02", address: "東京都目黒区中目黒1-1-1", contractStart: "2023/08/10", riskScore: 22 },
-  { id: "6", name: "株式会社ロジスティクスPro", contact: "渡辺 直樹", employees: 210, plan: "エンタープライズ", risk: "中", lastContact: "2026/07/30", address: "愛知県名古屋市中村区名駅4-7-1", contractStart: "2020/03/01", riskScore: 55 },
-  { id: "7", name: "医療法人社団 健和会", contact: "中村 由美", employees: 68, plan: "プレミアム", risk: "中", lastContact: "2026/07/20", address: "福岡県福岡市博多区博多駅前2-1-1", contractStart: "2022/05/01", riskScore: 48 },
-  { id: "8", name: "株式会社ネクストイノベーション", contact: "小林 翔", employees: 45, plan: "プレミアム", risk: "高", lastContact: "2026/07/15", address: "東京都千代田区丸の内1-1-1", contractStart: "2023/11/01", riskScore: 78 },
-  { id: "9", name: "有限会社山田製作所", contact: "山田 誠", employees: 18, plan: "スタンダード", risk: "低", lastContact: "2026/08/03", address: "埼玉県川越市脇田町10-5", contractStart: "2024/03/15", riskScore: 18 },
-  { id: "10", name: "株式会社クラウドサービス", contact: "加藤 愛", employees: 92, plan: "プレミアム", risk: "中", lastContact: "2026/07/29", address: "東京都新宿区西新宿2-8-1", contractStart: "2022/09/01", riskScore: 58 },
+  { id: "1", name: "株式会社テクノソリューション", contact: "田中 太郎", contactEmail: "tanaka@techno-sol.co.jp", contactPhone: "03-1234-5678", employees: 85, plan: "プレミアム", risk: "高", lastContact: "2026/08/01", address: "東京都渋谷区神南1-2-3", contractStart: "2023/04/01", riskScore: 87, industry: "IT・通信", corporateNumber: "1234567890123" },
+  { id: "2", name: "有限会社さくら工業", contact: "佐藤 花子", contactEmail: "sato@sakura-kogyo.jp", contactPhone: "06-9876-5432", employees: 32, plan: "スタンダード", risk: "中", lastContact: "2026/07/28", address: "大阪府大阪市北区梅田2-4-1", contractStart: "2022/10/15", riskScore: 62, industry: "製造業", corporateNumber: "2345678901234" },
+  { id: "3", name: "合同会社グリーンライフ", contact: "鈴木 一郎", contactEmail: "suzuki@green-life.jp", contactPhone: "045-111-2222", employees: 12, plan: "スタンダード", risk: "低", lastContact: "2026/08/03", address: "神奈川県横浜市西区みなとみらい3-5-1", contractStart: "2024/01/20", riskScore: 28, industry: "サービス業", corporateNumber: "3456789012345" },
+  { id: "4", name: "株式会社フューチャーワークス", contact: "高橋 美咲", contactEmail: "takahashi@future-works.co.jp", contactPhone: "03-5555-6666", employees: 156, plan: "エンタープライズ", risk: "高", lastContact: "2026/07/25", address: "東京都港区六本木6-10-1", contractStart: "2021/06/01", riskScore: 91, industry: "IT・通信", corporateNumber: "4567890123456" },
+  { id: "5", name: "株式会社アトリエデザイン", contact: "伊藤 健太", contactEmail: "ito@atelier-design.jp", contactPhone: "03-7777-8888", employees: 24, plan: "スタンダード", risk: "低", lastContact: "2026/08/02", address: "東京都目黒区中目黒1-1-1", contractStart: "2023/08/10", riskScore: 22, industry: "デザイン", corporateNumber: "5678901234567" },
+  { id: "6", name: "株式会社ロジスティクスPro", contact: "渡辺 直樹", contactEmail: "watanabe@logistics-pro.co.jp", contactPhone: "052-333-4444", employees: 210, plan: "エンタープライズ", risk: "中", lastContact: "2026/07/30", address: "愛知県名古屋市中村区名駅4-7-1", contractStart: "2020/03/01", riskScore: 55, industry: "物流", corporateNumber: "6789012345678" },
+  { id: "7", name: "医療法人社団 健和会", contact: "中村 由美", contactEmail: "nakamura@kenwa.or.jp", contactPhone: "092-555-6666", employees: 68, plan: "プレミアム", risk: "中", lastContact: "2026/07/20", address: "福岡県福岡市博多区博多駅前2-1-1", contractStart: "2022/05/01", riskScore: 48, industry: "医療", corporateNumber: "7890123456789" },
+  { id: "8", name: "株式会社ネクストイノベーション", contact: "小林 翔", contactEmail: "kobayashi@next-inno.co.jp", contactPhone: "03-9999-0000", employees: 45, plan: "プレミアム", risk: "高", lastContact: "2026/07/15", address: "東京都千代田区丸の内1-1-1", contractStart: "2023/11/01", riskScore: 78, industry: "IT・通信", corporateNumber: "8901234567890" },
+  { id: "9", name: "有限会社山田製作所", contact: "山田 誠", contactEmail: "yamada@yamada-mfg.jp", contactPhone: "049-222-3333", employees: 18, plan: "スタンダード", risk: "低", lastContact: "2026/08/03", address: "埼玉県川越市脇田町10-5", contractStart: "2024/03/15", riskScore: 18, industry: "製造業", corporateNumber: "9012345678901" },
+  { id: "10", name: "株式会社クラウドサービス", contact: "加藤 愛", contactEmail: "kato@cloud-svc.co.jp", contactPhone: "03-4444-5555", employees: 92, plan: "プレミアム", risk: "中", lastContact: "2026/07/29", address: "東京都新宿区西新宿2-8-1", contractStart: "2022/09/01", riskScore: 58, industry: "IT・通信", corporateNumber: "0123456789012" },
 ];
 
 const AUDIT_FINDINGS: AuditFinding[] = [
-  { id: "a1", clientId: "1", message: "36協定未更新の可能性があります", risk: "高", resolved: false },
-  { id: "a2", clientId: "1", message: "残業時間が増加傾向です", risk: "中", resolved: false },
-  { id: "a3", clientId: "4", message: "離職率が過去6か月平均を上回っています", risk: "高", resolved: false },
-  { id: "a4", clientId: "4", message: "有給取得率が低下しています", risk: "中", resolved: true },
-  { id: "a5", clientId: "8", message: "就業規則の改定から2年が経過しています", risk: "中", resolved: false },
-  { id: "a6", clientId: "2", message: "社会保険料の算定基礎届の期限が近づいています", risk: "低", resolved: false },
-  { id: "a7", clientId: "6", message: "労働時間の適正管理に関する改善勧告リスク", risk: "高", resolved: false },
-  { id: "a8", clientId: "3", message: "育児・介護休業規程の整備を推奨します", risk: "低", resolved: true },
+  {
+    id: "a1", clientId: "1", title: "36協定未更新", message: "36協定未更新の可能性があります", risk: "高", resolved: false,
+    category: "労働時間", detectedAt: "2026/08/04", legalBasis: "労働基準法第32条の4",
+    description: "最終更新から3年が経過しており、業務内容・従業員数の変更が確認されています。最新の就業状況に即した36協定への更新が必要です。",
+    recommendation: "36協定の更新手続きを開始し、労働基準監督署への届出を行ってください。残業上限時間の見直しも合わせて検討することを推奨します。",
+    evidence: ["最終更新日: 2023/03/15", "従業員数: 85名（更新時72名）", "月平均残業: 28.4時間"],
+    impact: "労基署の立入検査時に指摘を受ける可能性が高く、過労死ライン超過者への対応義務が発生する恐れがあります。",
+  },
+  {
+    id: "a2", clientId: "1", title: "残業時間増加傾向", message: "残業時間が増加傾向です", risk: "中", resolved: false,
+    category: "勤怠管理", detectedAt: "2026/08/03", legalBasis: "労働基準法第36条",
+    description: "過去6か月で平均残業時間が22.1時間から28.4時間へ27%増加。特に開発部門で45時間超の月が3か月連続しています。",
+    recommendation: "残業時間の上限管理を強化し、36協定の特別条項の適用状況を確認してください。",
+    evidence: ["6か月前平均: 22.1h", "現在平均: 28.4h", "45h超過者: 8名"],
+    impact: "36協定の上限超過リスク。メンタルヘルス不調者の増加も懸念されます。",
+  },
+  {
+    id: "a3", clientId: "4", title: "離職率上昇", message: "離職率が過去6か月平均を上回っています", risk: "高", resolved: false,
+    category: "人事", detectedAt: "2026/08/02", legalBasis: "労働契約法第16条",
+    description: "直近6か月の離職率が12.8%（業界平均7.2%）。入社1年以内の離職が全体の45%を占めています。",
+    recommendation: "離職理由の分析面談を実施し、就業規則・評価制度の見直しを検討してください。",
+    evidence: ["離職率: 12.8%", "業界平均: 7.2%", "入社1年以内離職: 45%"],
+    impact: "採用コスト増加、業務継続性の低下、残存社員の負担増加が予想されます。",
+  },
+  {
+    id: "a4", clientId: "4", title: "有給取得率低下", message: "有給取得率が低下しています", risk: "中", resolved: true,
+    category: "休暇管理", detectedAt: "2026/07/28", legalBasis: "労働基準法第39条",
+    description: "有給取得率が58.2%から52.1%に低下。5日未満取得者が23名存在します。",
+    recommendation: "計画的付与制度の導入、取得促進日の設定を推奨します。",
+    evidence: ["取得率: 52.1%", "5日未満: 23名", "未消化日数平均: 12.3日"],
+    impact: "年5日取得義務（2020年施行）への対応が必要です。",
+  },
+  {
+    id: "a5", clientId: "8", title: "就業規則改定期限", message: "就業規則の改定から2年が経過しています", risk: "中", resolved: false,
+    category: "規程管理", detectedAt: "2026/07/30", legalBasis: "労働基準法第89条",
+    description: "就業規則の最終改定から2年3か月経過。テレワーク規定、ハラスメント防止規定の整備が未完了です。",
+    recommendation: "最新の法改正を反映した就業規則の改定と、労働基準監督署への届出を行ってください。",
+    evidence: ["最終改定: 2024/05/01", "未整備: テレワーク規定", "未整備: ハラスメント防止"],
+    impact: "法改正対応の遅れにより、トラブル発生時の対応が不十分になる可能性があります。",
+  },
+  {
+    id: "a6", clientId: "2", title: "算定基礎届期限", message: "社会保険料の算定基礎届の期限が近づいています", risk: "低", resolved: false,
+    category: "社会保険", detectedAt: "2026/08/01", legalBasis: "健康保険法第41条",
+    description: "2026年度算定基礎届の提出期限（9月1日）まで27日。4月改定分の届出が未完了です。",
+    recommendation: "4月〜6月の給与データを基に算定基礎届を作成し、年金事務所へ提出してください。",
+    evidence: ["提出期限: 2026/09/01", "対象者: 32名", "未作成: 4月改定分"],
+    impact: "期限超過により延滞加算金が発生する可能性があります。",
+  },
+  {
+    id: "a7", clientId: "6", title: "労働時間管理不備", message: "労働時間の適正管理に関する改善勧告リスク", risk: "高", resolved: false,
+    category: "労働時間", detectedAt: "2026/08/04", legalBasis: "労働基準法第107条",
+    description: "タイムカードと実態の乖離が15%以上の従業員が12名。未記録残業の疑いがあります。",
+    recommendation: "勤怠管理システムの運用見直し、全従業員への時間外労働の事前申請義務化を実施してください。",
+    evidence: ["乖離率15%超: 12名", "未記録疑い: 平均8.2h/月", "管理監督者: 18名"],
+    impact: "改善命令・刑事罰の対象となる可能性があります。",
+  },
+  {
+    id: "a8", clientId: "3", title: "育児介護規程", message: "育児・介護休業規程の整備を推奨します", risk: "低", resolved: true,
+    category: "規程管理", detectedAt: "2026/07/20", legalBasis: "育児・介護休業法第2条",
+    description: "育児・介護休業規程が就業規則に明記されていません。",
+    recommendation: "育児・介護休業規程を整備し、就業規則に組み込んでください。",
+    evidence: ["規程: 未整備", "対象従業員: 12名", "育児休業取得者: 1名/年"],
+    impact: "法定义務の不備。助成金申請の要件を満たせません。",
+  },
+];
+
+const TASKS: Task[] = [
+  { id: "tk1", title: "36協定更新手続き", clientId: "1", findingId: "a1", status: "対応中", priority: "高", dueDate: "2026/08/20", assignee: "山田 社労士", description: "36協定の更新届出書類の作成と労基署への提出", createdAt: "2026/08/04" },
+  { id: "tk2", title: "残業時間分析レポート作成", clientId: "1", findingId: "a2", status: "未着手", priority: "中", dueDate: "2026/08/15", assignee: "山田 社労士", description: "部門別残業時間の分析と改善提案書の作成", createdAt: "2026/08/04" },
+  { id: "tk3", title: "離職率改善コンサルティング", clientId: "4", findingId: "a3", status: "未着手", priority: "高", dueDate: "2026/08/25", assignee: "山田 社労士", description: "離職理由分析と改善策の提案", createdAt: "2026/08/03" },
+  { id: "tk4", title: "就業規則改定ドラフト作成", clientId: "8", findingId: "a5", status: "対応中", priority: "中", dueDate: "2026/08/30", assignee: "山田 社労士", description: "テレワーク・ハラスメント防止規定を含む就業規則改定", createdAt: "2026/08/01" },
+  { id: "tk5", title: "算定基礎届作成・提出", clientId: "2", findingId: "a6", status: "未着手", priority: "低", dueDate: "2026/08/28", assignee: "山田 社労士", description: "2026年度算定基礎届の作成と年金事務所への提出", createdAt: "2026/08/01" },
+  { id: "tk6", title: "勤怠管理運用改善提案", clientId: "6", findingId: "a7", status: "未着手", priority: "高", dueDate: "2026/08/18", assignee: "山田 社労士", description: "勤怠管理システムの運用見直しと改善提案", createdAt: "2026/08/04" },
+  { id: "tk7", title: "定期顧問訪問（健和会）", clientId: "7", status: "未着手", priority: "中", dueDate: "2026/08/20", assignee: "山田 社労士", description: "月次定期訪問・労務相談", createdAt: "2026/08/01" },
+  { id: "tk8", title: "助成金申請書類確認", clientId: "2", status: "完了", priority: "中", dueDate: "2026/07/30", assignee: "山田 社労士", description: "キャリアアップ助成金の申請書類最終確認", createdAt: "2026/07/15" },
 ];
 
 const TIMELINE: TimelineEntry[] = [
@@ -279,11 +418,14 @@ const TIMELINE: TimelineEntry[] = [
 ];
 
 const NOTIFICATIONS: Notification[] = [
-  { id: "n1", title: "株式会社テクノソリューション - 36協定の更新期限が近づいています", time: "2時間前", type: "alert" },
-  { id: "n2", title: "株式会社フューチャーワークス - 新入社員の社会保険加入手続きが必要です", time: "5時間前", type: "task" },
-  { id: "n3", title: "算定基礎届の提出期限（9月1日）をリマインドしました", time: "1日前", type: "info" },
-  { id: "n4", title: "株式会社ネクストイノベーション - AI監査で高リスク指摘が検出されました", time: "1日前", type: "alert" },
-  { id: "n5", title: "有限会社さくら工業 - 助成金申請書類が承認されました", time: "2日前", type: "info" },
+  { id: "n1", title: "36協定の更新期限が近づいています", body: "株式会社テクノソリューションの36協定が3年間未更新です。早急な対応をお願いします。", time: "2時間前", type: "alert", read: false, clientId: "1", findingId: "a1" },
+  { id: "n2", title: "新入社員の社会保険加入手続き", body: "株式会社フューチャーワークスに新入社員3名。14日以内の届出が必要です。", time: "5時間前", type: "task", read: false, clientId: "4" },
+  { id: "n3", title: "算定基礎届の提出期限リマインド", body: "2026年度算定基礎届の提出期限（9月1日）まで27日です。", time: "1日前", type: "info", read: true },
+  { id: "n4", title: "AI監査で高リスク指摘を検出", body: "株式会社ネクストイノベーションで就業規則改定期限の指摘が検出されました。", time: "1日前", type: "alert", read: false, clientId: "8", findingId: "a5" },
+  { id: "n5", title: "助成金申請書類が承認されました", body: "有限会社さくら工業のキャリアアップ助成金申請が承認されました。", time: "2日前", type: "info", read: true, clientId: "2" },
+  { id: "n6", title: "タスク期限が近づいています", body: "「36協定更新手続き」の期限まで15日です。", time: "3時間前", type: "task", read: false, clientId: "1", findingId: "a1" },
+  { id: "n7", title: "離職率上昇アラート", body: "株式会社フューチャーワークスの離職率が業界平均を大幅に上回っています。", time: "6時間前", type: "alert", read: false, clientId: "4", findingId: "a3" },
+  { id: "n8", title: "月次レポートが生成されました", body: "7月分の経営者向け労務レポートが自動生成されました。確認してください。", time: "1日前", type: "info", read: true },
 ];
 
 const SCHEDULE: ScheduleItem[] = [
@@ -304,21 +446,42 @@ function riskColor(risk: RiskLevel) {
   return risk === "高" ? "text-red-600" : risk === "中" ? "text-yellow-600" : "text-green-600";
 }
 
+function taskStatusColor(status: TaskStatus) {
+  return status === "完了" ? "text-green-600 bg-green-50" : status === "対応中" ? "text-blue-600 bg-blue-50" : "text-gray-600 bg-gray-50";
+}
+
+function priorityBadgeVariant(p: TaskPriority): "high" | "medium" | "low" {
+  return p === "高" ? "high" : p === "中" ? "medium" : "low";
+}
+
+type NavigateFn = (page: Page, params?: NavParams) => void;
+
 // ─── Layout Components ─────────────────────────────────────────────────────
 
 function Sidebar({
   current,
   onNavigate,
+  unreadCount,
 }: {
   current: Page;
-  onNavigate: (p: Page) => void;
+  onNavigate: NavigateFn;
+  unreadCount: number;
 }) {
-  const items: { id: Page; label: string; icon: React.ReactNode }[] = [
+  const items: { id: Page; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: "dashboard", label: "ダッシュボード", icon: <LayoutDashboard className="h-4 w-4" /> },
     { id: "clients", label: "顧問先一覧", icon: <Building2 className="h-4 w-4" /> },
+    { id: "tasks", label: "タスク管理", icon: <ListTodo className="h-4 w-4" /> },
     { id: "audit", label: "AI監査", icon: <Bot className="h-4 w-4" /> },
+    { id: "report", label: "経営者レポート", icon: <BarChart3 className="h-4 w-4" /> },
     { id: "timeline", label: "タイムライン", icon: <Clock className="h-4 w-4" /> },
+    { id: "notifications", label: "通知センター", icon: <Bell className="h-4 w-4" />, badge: unreadCount },
   ];
+
+  const subItems: { id: Page; label: string; icon: React.ReactNode }[] = [
+    { id: "register", label: "顧問先登録", icon: <UserPlus className="h-4 w-4" /> },
+  ];
+
+  const activePage = ["detail", "audit-detail"].includes(current) ? "clients" : current;
 
   return (
     <aside className="hidden w-64 shrink-0 border-r bg-white lg:block">
@@ -338,6 +501,27 @@ function Sidebar({
             onClick={() => onNavigate(item.id)}
             className={cn(
               "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+              activePage === item.id
+                ? "bg-primary/10 text-primary"
+                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            )}
+          >
+            {item.icon}
+            <span className="flex-1 text-left">{item.label}</span>
+            {item.badge ? (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
+                {item.badge}
+              </span>
+            ) : null}
+          </button>
+        ))}
+        <div className="my-3 h-px bg-border" />
+        {subItems.map((item) => (
+          <button
+            key={item.id}
+            onClick={() => onNavigate(item.id)}
+            className={cn(
+              "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
               current === item.id
                 ? "bg-primary/10 text-primary"
                 : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
@@ -348,26 +532,31 @@ function Sidebar({
           </button>
         ))}
       </nav>
-      <div className="mx-4 mt-4 rounded-xl border bg-gradient-to-br from-blue-50 to-white p-4">
+      <div className="mx-4 mt-2 rounded-xl border bg-gradient-to-br from-blue-50 to-white p-4">
         <div className="flex items-center gap-2 text-primary">
-          <Bot className="h-4 w-4" />
+          <Sparkles className="h-4 w-4" />
           <span className="text-xs font-semibold">AI アシスタント</span>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">
+        <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
           労務リスクを自動検知し、優先対応をサポートします。
         </p>
+        <Button size="sm" className="mt-3 w-full" onClick={() => onNavigate("audit")}>
+          監査結果を見る
+        </Button>
       </div>
     </aside>
   );
 }
 
-function MobileNav({ current, onNavigate }: { current: Page; onNavigate: (p: Page) => void }) {
-  const items: { id: Page; icon: React.ReactNode; label: string }[] = [
+function MobileNav({ current, onNavigate, unreadCount }: { current: Page; onNavigate: NavigateFn; unreadCount: number }) {
+  const items: { id: Page; icon: React.ReactNode; label: string; badge?: number }[] = [
     { id: "dashboard", icon: <LayoutDashboard className="h-5 w-5" />, label: "ホーム" },
     { id: "clients", icon: <Building2 className="h-5 w-5" />, label: "顧問先" },
+    { id: "tasks", icon: <ListTodo className="h-5 w-5" />, label: "タスク" },
     { id: "audit", icon: <Bot className="h-5 w-5" />, label: "AI監査" },
-    { id: "timeline", icon: <Clock className="h-5 w-5" />, label: "履歴" },
+    { id: "notifications", icon: <Bell className="h-5 w-5" />, label: "通知", badge: unreadCount },
   ];
+  const activePage = ["detail", "audit-detail", "register", "report"].includes(current) ? "clients" : current;
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 border-t bg-white lg:hidden">
@@ -377,12 +566,17 @@ function MobileNav({ current, onNavigate }: { current: Page; onNavigate: (p: Pag
             key={item.id}
             onClick={() => onNavigate(item.id)}
             className={cn(
-              "flex flex-col items-center gap-0.5 px-3 py-1 text-[10px]",
-              current === item.id ? "text-primary" : "text-muted-foreground"
+              "relative flex flex-col items-center gap-0.5 px-3 py-1 text-[10px]",
+              activePage === item.id ? "text-primary" : "text-muted-foreground"
             )}
           >
             {item.icon}
             {item.label}
+            {item.badge ? (
+              <span className="absolute -right-0.5 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
+                {item.badge}
+              </span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -390,7 +584,19 @@ function MobileNav({ current, onNavigate }: { current: Page; onNavigate: (p: Pag
   );
 }
 
-function Header({ title, subtitle }: { title: string; subtitle?: string }) {
+function Header({
+  title,
+  subtitle,
+  unreadCount,
+  onNavigate,
+  onLogout,
+}: {
+  title: string;
+  subtitle?: string;
+  unreadCount: number;
+  onNavigate: NavigateFn;
+  onLogout: () => void;
+}) {
   return (
     <header className="flex h-16 shrink-0 items-center justify-between border-b bg-white px-4 sm:px-6">
       <div>
@@ -398,16 +604,27 @@ function Header({ title, subtitle }: { title: string; subtitle?: string }) {
         {subtitle && <p className="text-xs text-muted-foreground sm:text-sm">{subtitle}</p>}
       </div>
       <div className="flex items-center gap-2 sm:gap-3">
-        <Button variant="ghost" size="icon" className="relative">
+        <Button variant="ghost" size="icon" className="relative" onClick={() => onNavigate("notifications")}>
           <Bell className="h-5 w-5" />
-          <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500" />
+          {unreadCount > 0 && (
+            <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
+              {unreadCount}
+            </span>
+          )}
         </Button>
-        <div className="flex items-center gap-2 rounded-full border px-2 py-1 sm:px-3">
+        <Button variant="outline" size="sm" className="hidden sm:inline-flex" onClick={() => onNavigate("register")}>
+          <Plus className="h-4 w-4" />
+          顧問先登録
+        </Button>
+        <button
+          onClick={onLogout}
+          className="flex items-center gap-2 rounded-full border px-2 py-1 sm:px-3 hover:bg-accent transition-colors"
+        >
           <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
             山
           </div>
           <span className="hidden text-sm font-medium sm:inline">山田 社労士</span>
-        </div>
+        </button>
       </div>
     </header>
   );
@@ -449,13 +666,126 @@ function StatCard({
   );
 }
 
+// ─── Page: Login ───────────────────────────────────────────────────────────
+
+function LoginPage({ onLogin }: { onLogin: () => void }) {
+  const [email, setEmail] = useState("yamada@labourlink.jp");
+  const [password, setPassword] = useState("demo1234");
+  const [showPw, setShowPw] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setTimeout(() => {
+      setLoading(false);
+      onLogin();
+    }, 800);
+  };
+
+  return (
+    <div className="flex min-h-screen">
+      <div className="hidden w-1/2 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
+              <Shield className="h-5 w-5 text-white" />
+            </div>
+            <span className="text-xl font-bold text-white">LabourLink</span>
+          </div>
+          <div className="mt-16">
+            <h2 className="text-3xl font-bold leading-tight text-white">
+              社労士の顧問業務を、<br />もっとスマートに。
+            </h2>
+            <p className="mt-4 max-w-md text-blue-100 leading-relaxed">
+              AI監査・リスク管理・タスク自動化で、顧問先48社の労務管理を効率化。
+              freee・SmartHR連携にも対応した次世代プラットフォーム。
+            </p>
+          </div>
+        </div>
+        <div className="space-y-4">
+          {[
+            { icon: <Bot className="h-5 w-5" />, text: "AI自動監査で労務リスクを事前検知" },
+            { icon: <BarChart3 className="h-5 w-5" />, text: "経営者向けレポートをワンクリック生成" },
+            { icon: <ListTodo className="h-5 w-5" />, text: "タスク管理で対応漏れゼロを実現" },
+          ].map((f) => (
+            <div key={f.text} className="flex items-center gap-3 text-blue-100">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10">{f.icon}</div>
+              <span className="text-sm">{f.text}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-1 items-center justify-center bg-white p-6 sm:p-12">
+        <div className="w-full max-w-md">
+          <div className="mb-8 lg:hidden">
+            <div className="flex items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <Shield className="h-4 w-4" />
+              </div>
+              <span className="text-lg font-bold">LabourLink</span>
+            </div>
+          </div>
+          <h1 className="text-2xl font-bold">ログイン</h1>
+          <p className="mt-2 text-sm text-muted-foreground">社労士アカウントでサインインしてください</p>
+
+          <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+            <div className="space-y-2">
+              <Label htmlFor="email">メールアドレス</Label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="pl-9" placeholder="name@example.com" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">パスワード</Label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input id="password" type={showPw ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} className="pl-9 pr-9" />
+                <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                  <Eye className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex items-center justify-between text-sm">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <Checkbox checked={true} onChange={() => {}} />
+                <span className="text-muted-foreground">ログイン状態を保持</span>
+              </label>
+              <button type="button" className="text-primary hover:underline">パスワードを忘れた方</button>
+            </div>
+            <Button type="submit" className="w-full h-11" disabled={loading}>
+              {loading ? (
+                <span className="flex items-center gap-2">
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  ログイン中...
+                </span>
+              ) : (
+                <><LogIn className="h-4 w-4" />ログイン</>
+              )}
+            </Button>
+          </form>
+
+          <div className="mt-6 rounded-lg border border-dashed border-primary/30 bg-primary/5 p-4">
+            <p className="text-xs font-medium text-primary">デモアカウント</p>
+            <p className="mt-1 text-xs text-muted-foreground">上記の情報でそのままログインできます</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Page: Dashboard ─────────────────────────────────────────────────────────
 
-function DashboardPage({ onNavigate }: { onNavigate: (p: Page, clientId?: string) => void }) {
+function DashboardPage({ onNavigate, tasks, clients, notifications: notifs }: { onNavigate: NavigateFn; tasks: Task[]; clients: Client[]; notifications: Notification[] }) {
   const riskRanking = useMemo(
-    () => [...CLIENTS].sort((a, b) => b.riskScore - a.riskScore).slice(0, 5),
-    []
+    () => [...clients].sort((a, b) => b.riskScore - a.riskScore).slice(0, 5),
+    [clients]
   );
+
+  const pendingTasks = tasks.filter((t) => t.status !== "完了").length;
 
   return (
     <div className="space-y-6">
@@ -463,7 +793,25 @@ function DashboardPage({ onNavigate }: { onNavigate: (p: Page, clientId?: string
         <StatCard label="顧問先数" value="48社" icon={<Building2 className="h-5 w-5" />} trend="前月比 +2社" />
         <StatCard label="要対応企業" value="7社" icon={<AlertTriangle className="h-5 w-5" />} accent="text-yellow-600" />
         <StatCard label="高リスク企業" value="3社" icon={<ShieldAlert className="h-5 w-5" />} accent="text-red-600" />
-        <StatCard label="今月対応タスク" value="23件" icon={<ClipboardList className="h-5 w-5" />} />
+        <StatCard label="未完了タスク" value={`${pendingTasks}件`} icon={<ClipboardList className="h-5 w-5" />} />
+      </div>
+
+      {/* クイックアクション */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          { label: "AI監査を確認", desc: "未対応の指摘を確認", icon: <Bot className="h-5 w-5" />, page: "audit" as Page },
+          { label: "タスク管理", desc: "対応中のタスク一覧", icon: <ListTodo className="h-5 w-5" />, page: "tasks" as Page },
+          { label: "顧問先を登録", desc: "新規顧問先の追加", icon: <UserPlus className="h-5 w-5" />, page: "register" as Page },
+          { label: "レポート生成", desc: "経営者向けレポート", icon: <BarChart3 className="h-5 w-5" />, page: "report" as Page },
+        ].map((a) => (
+          <button key={a.label} onClick={() => onNavigate(a.page)} className="flex items-center gap-3 rounded-xl border bg-white p-4 text-left transition-all hover:border-primary/30 hover:shadow-md">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">{a.icon}</div>
+            <div>
+              <p className="text-sm font-semibold">{a.label}</p>
+              <p className="text-xs text-muted-foreground">{a.desc}</p>
+            </div>
+          </button>
+        ))}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -480,7 +828,7 @@ function DashboardPage({ onNavigate }: { onNavigate: (p: Page, clientId?: string
             {riskRanking.map((c, i) => (
               <button
                 key={c.id}
-                onClick={() => onNavigate("detail", c.id)}
+                onClick={() => onNavigate("detail", { clientId: c.id })}
                 className="flex w-full items-center gap-3 rounded-lg border p-3 text-left transition-colors hover:bg-accent/50"
               >
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-xs font-bold">
@@ -511,8 +859,8 @@ function DashboardPage({ onNavigate }: { onNavigate: (p: Page, clientId?: string
             <CardDescription>直近のアラートとお知らせ</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {NOTIFICATIONS.map((n) => (
-              <div key={n.id} className="flex gap-3 rounded-lg border p-3">
+            {notifs.slice(0, 5).map((n) => (
+              <button key={n.id} onClick={() => onNavigate("notifications")} className="flex w-full gap-3 rounded-lg border p-3 text-left transition-colors hover:bg-accent/50">
                 <div
                   className={cn(
                     "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
@@ -522,11 +870,15 @@ function DashboardPage({ onNavigate }: { onNavigate: (p: Page, clientId?: string
                   {n.type === "alert" ? <AlertTriangle className="h-4 w-4" /> : n.type === "task" ? <ClipboardList className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm leading-snug">{n.title}</p>
+                  <p className={cn("text-sm leading-snug", !n.read && "font-semibold")}>{n.title}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{n.time}</p>
                 </div>
-              </div>
+                {!n.read && <span className="h-2 w-2 shrink-0 rounded-full bg-primary mt-1" />}
+              </button>
             ))}
+            <Button variant="ghost" size="sm" className="w-full" onClick={() => onNavigate("notifications")}>
+              すべての通知を見る
+            </Button>
           </CardContent>
         </Card>
 
@@ -562,14 +914,14 @@ function DashboardPage({ onNavigate }: { onNavigate: (p: Page, clientId?: string
 
 // ─── Page: Client List ─────────────────────────────────────────────────────
 
-function ClientListPage({ onNavigate }: { onNavigate: (p: Page, clientId?: string) => void }) {
+function ClientListPage({ onNavigate, clients }: { onNavigate: NavigateFn; clients: Client[] }) {
   const [search, setSearch] = useState("");
   const [riskFilter, setRiskFilter] = useState("all");
   const [employeeFilter, setEmployeeFilter] = useState("all");
   const [planFilter, setPlanFilter] = useState("all");
 
   const filtered = useMemo(() => {
-    return CLIENTS.filter((c) => {
+    return clients.filter((c) => {
       if (search && !c.name.includes(search) && !c.contact.includes(search)) return false;
       if (riskFilter !== "all" && c.risk !== riskFilter) return false;
       if (employeeFilter === "small" && c.employees >= 50) return false;
@@ -578,7 +930,7 @@ function ClientListPage({ onNavigate }: { onNavigate: (p: Page, clientId?: strin
       if (planFilter !== "all" && c.plan !== planFilter) return false;
       return true;
     });
-  }, [search, riskFilter, employeeFilter, planFilter]);
+  }, [search, riskFilter, employeeFilter, planFilter, clients]);
 
   return (
     <div className="space-y-4">
@@ -654,7 +1006,7 @@ function ClientListPage({ onNavigate }: { onNavigate: (p: Page, clientId?: strin
                   >
                     <td className="px-4 py-3">
                       <button
-                        onClick={() => onNavigate("detail", c.id)}
+                        onClick={() => onNavigate("detail", { clientId: c.id })}
                         className="font-medium text-primary hover:underline"
                       >
                         {c.name}
@@ -675,7 +1027,7 @@ function ClientListPage({ onNavigate }: { onNavigate: (p: Page, clientId?: strin
                     </td>
                     <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">{c.lastContact}</td>
                     <td className="px-4 py-3">
-                      <Button variant="ghost" size="icon" onClick={() => onNavigate("detail", c.id)}>
+                      <Button variant="ghost" size="icon" onClick={() => onNavigate("detail", { clientId: c.id })}>
                         <ChevronRight className="h-4 w-4" />
                       </Button>
                     </td>
@@ -689,7 +1041,13 @@ function ClientListPage({ onNavigate }: { onNavigate: (p: Page, clientId?: strin
           )}
         </CardContent>
       </Card>
-      <p className="text-xs text-muted-foreground">{filtered.length}件表示 / 全{CLIENTS.length}件</p>
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-muted-foreground">{filtered.length}件表示 / 全{CLIENTS.length}件</p>
+        <Button onClick={() => onNavigate("register")}>
+          <Plus className="h-4 w-4" />
+          新規登録
+        </Button>
+      </div>
     </div>
   );
 }
@@ -700,15 +1058,20 @@ function ClientDetailPage({
   clientId,
   onNavigate,
   initialTab,
+  findings,
+  clients,
 }: {
   clientId: string;
-  onNavigate: (p: Page, clientId?: string) => void;
+  onNavigate: NavigateFn;
   initialTab?: DetailTab;
+  findings: AuditFinding[];
+  clients: Client[];
 }) {
-  const client = CLIENTS.find((c) => c.id === clientId)!;
+  const client = clients.find((c) => c.id === clientId)!;
   const [tab, setTab] = useState<DetailTab>(initialTab ?? "概要");
   const clientTimeline = TIMELINE.filter((t) => t.clientId === clientId);
-  const clientFindings = AUDIT_FINDINGS.filter((a) => a.clientId === clientId);
+  const clientFindings = findings.filter((a) => a.clientId === clientId);
+  const openFindings = clientFindings.filter((f) => !f.resolved);
 
   const tabs: DetailTab[] = ["概要", "勤怠", "給与", "社会保険", "AI監査"];
 
@@ -734,10 +1097,20 @@ function ClientDetailPage({
                 </div>
               </div>
             </div>
-            <Button onClick={() => onNavigate("audit")}>
-              <Bot className="h-4 w-4" />
-              AI監査を実行
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => onNavigate("audit-detail", { clientId, findingId: openFindings[0]?.id })} disabled={openFindings.length === 0}>
+                <Bot className="h-4 w-4" />
+                AI監査詳細
+              </Button>
+              <Button variant="outline" onClick={() => onNavigate("report", { clientId })}>
+                <BarChart3 className="h-4 w-4" />
+                経営者レポート
+              </Button>
+              <Button variant="outline" onClick={() => onNavigate("tasks", { clientId })}>
+                <ListTodo className="h-4 w-4" />
+                タスク管理
+              </Button>
+            </div>
           </div>
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -755,6 +1128,11 @@ function ClientDetailPage({
                 <p className="mt-2 text-sm font-semibold">{item.value}</p>
               </div>
             ))}
+          </div>
+          <div className="mt-4 flex flex-wrap gap-4 text-sm text-muted-foreground">
+            <span className="flex items-center gap-1"><Mail className="h-3.5 w-3.5" />{client.contactEmail}</span>
+            <span className="flex items-center gap-1"><Phone className="h-3.5 w-3.5" />{client.contactPhone}</span>
+            <span className="flex items-center gap-1"><Briefcase className="h-3.5 w-3.5" />{client.industry}</span>
           </div>
         </CardContent>
       </Card>
@@ -925,18 +1303,27 @@ function ClientDetailPage({
               <Bot className="h-4 w-4 text-primary" />
               AI監査結果
             </CardTitle>
-            <CardDescription>{client.name} の自動レビュー結果</CardDescription>
+            <CardDescription>{client.name} の自動レビュー結果 · 未対応 {openFindings.length}件</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {clientFindings.length > 0 ? (
               clientFindings.map((f) => (
-                <div key={f.id} className="flex items-start gap-3 rounded-lg border p-4">
+                <button
+                  key={f.id}
+                  onClick={() => onNavigate("audit-detail", { clientId, findingId: f.id })}
+                  className="flex w-full items-start gap-3 rounded-lg border p-4 text-left transition-colors hover:bg-accent/50"
+                >
                   <Badge variant={riskBadgeVariant(f.risk)}>{f.risk}</Badge>
-                  <div className="flex-1">
-                    <p className={cn("text-sm", f.resolved && "text-muted-foreground line-through")}>{f.message}</p>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium">{f.title}</p>
+                    <p className={cn("mt-0.5 text-xs text-muted-foreground", f.resolved && "line-through")}>{f.message}</p>
+                    <div className="mt-2 flex items-center gap-2">
+                      <Badge variant="outline">{f.category}</Badge>
+                      <span className="text-xs text-muted-foreground">{f.detectedAt}</span>
+                    </div>
                   </div>
-                  {f.resolved && <CheckCircle2 className="h-4 w-4 text-green-600" />}
-                </div>
+                  {f.resolved ? <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
+                </button>
               ))
             ) : (
               <div className="py-8 text-center">
@@ -956,9 +1343,11 @@ function ClientDetailPage({
 function AuditPage({
   findings,
   onResolve,
+  onNavigate,
 }: {
   findings: AuditFinding[];
   onResolve: (id: string, resolved: boolean) => void;
+  onNavigate: NavigateFn;
 }) {
   const unresolved = findings.filter((f) => !f.resolved).length;
   const highCount = findings.filter((f) => f.risk === "高" && !f.resolved).length;
@@ -995,7 +1384,7 @@ function AuditPage({
         {findings.map((f) => {
           const client = CLIENTS.find((c) => c.id === f.clientId);
           return (
-            <Card key={f.id} className={cn(f.resolved && "opacity-60")}>
+            <Card key={f.id} className={cn("cursor-pointer transition-shadow hover:shadow-md", f.resolved && "opacity-60")} onClick={() => onNavigate("audit-detail", { clientId: f.clientId, findingId: f.id })}>
               <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
                 <div className="flex items-start gap-3 flex-1">
                   <div
@@ -1009,21 +1398,23 @@ function AuditPage({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={riskBadgeVariant(f.risk)}>リスク: {f.risk}</Badge>
+                      <Badge variant="outline">{f.category}</Badge>
                       {client && (
                         <span className="text-xs text-muted-foreground">{client.name}</span>
                       )}
                     </div>
-                    <p className={cn("mt-1.5 text-sm font-medium", f.resolved && "line-through text-muted-foreground")}>
+                    <p className="mt-1.5 text-sm font-semibold">{f.title}</p>
+                    <p className={cn("mt-0.5 text-xs text-muted-foreground", f.resolved && "line-through")}>
                       {f.message}
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 sm:shrink-0">
+                <div className="flex items-center gap-3 sm:shrink-0" onClick={(e) => e.stopPropagation()}>
                   <label className="flex cursor-pointer items-center gap-2 text-sm">
                     <Checkbox checked={f.resolved} onChange={(v) => onResolve(f.id, v)} />
                     <span className="text-muted-foreground">対応済み</span>
                   </label>
-                  {f.resolved && <CheckCircle2 className="h-5 w-5 text-green-600" />}
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
                 </div>
               </CardContent>
             </Card>
@@ -1036,7 +1427,7 @@ function AuditPage({
 
 // ─── Page: Timeline ────────────────────────────────────────────────────────
 
-function TimelinePage({ onNavigate }: { onNavigate: (p: Page, clientId?: string) => void }) {
+function TimelinePage({ onNavigate }: { onNavigate: NavigateFn }) {
   const grouped = useMemo(() => {
     const map = new Map<string, TimelineEntry[]>();
     for (const t of TIMELINE) {
@@ -1089,7 +1480,7 @@ function TimelinePage({ onNavigate }: { onNavigate: (p: Page, clientId?: string)
                       </div>
                       <p className="mt-1 text-base font-semibold">{t.title}</p>
                       <button
-                        onClick={() => onNavigate("detail", t.clientId)}
+                        onClick={() => onNavigate("detail", { clientId: t.clientId })}
                         className="mt-1 flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"
                       >
                         <Building2 className="h-3.5 w-3.5" />
@@ -1114,54 +1505,763 @@ function TimelinePage({ onNavigate }: { onNavigate: (p: Page, clientId?: string)
   );
 }
 
+// ─── Page: AI Audit Detail ───────────────────────────────────────────────────
+
+function AuditDetailPage({
+  findingId,
+  findings,
+  tasks,
+  onNavigate,
+  onResolve,
+  onCreateTask,
+}: {
+  findingId: string;
+  findings: AuditFinding[];
+  tasks: Task[];
+  onNavigate: NavigateFn;
+  onResolve: (id: string, resolved: boolean) => void;
+  onCreateTask: (findingId: string) => void;
+}) {
+  const finding = findings.find((f) => f.id === findingId);
+  if (!finding) return <div className="py-12 text-center text-muted-foreground">指摘が見つかりません</div>;
+
+  const client = CLIENTS.find((c) => c.id === finding.clientId)!;
+  const relatedTask = tasks.find((t) => t.findingId === findingId);
+
+  return (
+    <div className="space-y-6">
+      <Button variant="ghost" size="sm" onClick={() => onNavigate("audit")} className="-ml-2">
+        <ArrowLeft className="h-4 w-4" /> AI監査一覧に戻る
+      </Button>
+
+      <Card className="border-l-4" style={{ borderLeftColor: finding.risk === "高" ? "#ef4444" : finding.risk === "中" ? "#eab308" : "#22c55e" }}>
+        <CardContent className="p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant={riskBadgeVariant(finding.risk)}>リスク: {finding.risk}</Badge>
+                <Badge variant="outline">{finding.category}</Badge>
+                <Badge variant="secondary">{finding.detectedAt} 検出</Badge>
+              </div>
+              <h2 className="mt-3 text-xl font-bold">{finding.title}</h2>
+              <button onClick={() => onNavigate("detail", { clientId: client.id })} className="mt-2 flex items-center gap-1 text-sm text-primary hover:underline">
+                <Building2 className="h-3.5 w-3.5" />{client.name}
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+                <Checkbox checked={finding.resolved} onChange={(v) => onResolve(finding.id, v)} />
+                対応済みにする
+              </label>
+              {!relatedTask && !finding.resolved && (
+                <Button onClick={() => onCreateTask(finding.id)}>
+                  <Plus className="h-4 w-4" />タスクを作成
+                </Button>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base"><Bot className="h-4 w-4 text-primary" />AI分析結果</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm leading-relaxed">{finding.description}</p>
+              <div className="mt-4 rounded-lg bg-muted/50 p-4">
+                <p className="text-xs font-semibold text-muted-foreground">想定される影響</p>
+                <p className="mt-1 text-sm">{finding.impact}</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base"><Lightbulb className="h-4 w-4 text-primary" />推奨対応</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm leading-relaxed">{finding.recommendation}</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base"><Target className="h-4 w-4 text-primary" />検出根拠データ</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {finding.evidence.map((e) => (
+                <div key={e} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+                  <div className="h-1.5 w-1.5 rounded-full bg-primary" />{e}
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="space-y-4">
+          <Card>
+            <CardHeader><CardTitle className="text-base">関連情報</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex items-start gap-2">
+                <Scale className="mt-0.5 h-4 w-4 text-muted-foreground" />
+                <div>
+                  <p className="text-xs text-muted-foreground">関連法令</p>
+                  <p className="text-sm font-medium">{finding.legalBasis}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2">
+                <Building2 className="mt-0.5 h-4 w-4 text-muted-foreground" />
+                <div>
+                  <p className="text-xs text-muted-foreground">対象企業</p>
+                  <p className="text-sm font-medium">{client.name}</p>
+                  <p className="text-xs text-muted-foreground">{client.employees}名 · {client.industry}</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {relatedTask ? (
+            <Card className="border-primary/20 bg-primary/5">
+              <CardHeader><CardTitle className="text-base">関連タスク</CardTitle></CardHeader>
+              <CardContent>
+                <p className="text-sm font-semibold">{relatedTask.title}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", taskStatusColor(relatedTask.status))}>{relatedTask.status}</span>
+                  <Badge variant={priorityBadgeVariant(relatedTask.priority)}>優先度: {relatedTask.priority}</Badge>
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">期限: {relatedTask.dueDate}</p>
+                <Button size="sm" className="mt-3 w-full" onClick={() => onNavigate("tasks", { clientId: client.id, taskId: relatedTask.id })}>
+                  タスク詳細を見る
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardContent className="p-6 text-center">
+                <ListTodo className="mx-auto h-8 w-8 text-muted-foreground" />
+                <p className="mt-2 text-sm text-muted-foreground">関連タスクは未作成です</p>
+                {!finding.resolved && (
+                  <Button size="sm" className="mt-3" onClick={() => onCreateTask(finding.id)}>
+                    <Plus className="h-4 w-4" />タスクを作成
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader><CardTitle className="text-base">業務フロー</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              {[
+                { step: "1", label: "指摘を確認", done: true },
+                { step: "2", label: "タスクを作成", done: !!relatedTask },
+                { step: "3", label: "対応を実施", done: relatedTask?.status === "対応中" || relatedTask?.status === "完了" },
+                { step: "4", label: "対応済みにする", done: finding.resolved },
+              ].map((s) => (
+                <div key={s.step} className="flex items-center gap-3">
+                  <div className={cn("flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold", s.done ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
+                    {s.done ? <Check className="h-3.5 w-3.5" /> : s.step}
+                  </div>
+                  <span className={cn("text-sm", s.done && "text-muted-foreground line-through")}>{s.label}</span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Check({ className }: { className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className={className}>
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  );
+}
+
+// ─── Page: Task Management ─────────────────────────────────────────────────
+
+function TaskManagementPage({
+  tasks,
+  onNavigate,
+  onUpdateStatus,
+  filterClientId,
+}: {
+  tasks: Task[];
+  onNavigate: NavigateFn;
+  onUpdateStatus: (id: string, status: TaskStatus) => void;
+  filterClientId?: string;
+}) {
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [priorityFilter, setPriorityFilter] = useState<string>("all");
+
+  const filtered = useMemo(() => {
+    return tasks.filter((t) => {
+      if (filterClientId && t.clientId !== filterClientId) return false;
+      if (statusFilter !== "all" && t.status !== statusFilter) return false;
+      if (priorityFilter !== "all" && t.priority !== priorityFilter) return false;
+      return true;
+    });
+  }, [tasks, filterClientId, statusFilter, priorityFilter]);
+
+  const columns: TaskStatus[] = ["未着手", "対応中", "完了"];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap gap-2">
+          <Select value={statusFilter} onChange={setStatusFilter} options={[
+            { value: "all", label: "ステータス: すべて" },
+            ...columns.map((s) => ({ value: s, label: s })),
+          ]} />
+          <Select value={priorityFilter} onChange={setPriorityFilter} options={[
+            { value: "all", label: "優先度: すべて" },
+            { value: "高", label: "高" }, { value: "中", label: "中" }, { value: "低", label: "低" },
+          ]} />
+        </div>
+        <div className="flex gap-2 text-sm text-muted-foreground">
+          <span>全{filtered.length}件</span>
+          <span>·</span>
+          <span className="text-red-600">高優先: {filtered.filter((t) => t.priority === "高" && t.status !== "完了").length}件</span>
+        </div>
+      </div>
+
+      {/* Kanban */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        {columns.map((col) => {
+          const colTasks = filtered.filter((t) => t.status === col);
+          return (
+            <div key={col} className="rounded-xl border bg-muted/20 p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="text-sm font-semibold">{col}</h3>
+                <Badge variant="secondary">{colTasks.length}</Badge>
+              </div>
+              <div className="space-y-3">
+                {colTasks.map((t) => {
+                  const client = CLIENTS.find((c) => c.id === t.clientId);
+                  return (
+                    <Card key={t.id} className="cursor-pointer transition-shadow hover:shadow-md" onClick={() => client && onNavigate("detail", { clientId: client.id })}>
+                      <CardContent className="p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-semibold leading-snug">{t.title}</p>
+                          <Badge variant={priorityBadgeVariant(t.priority)}>{t.priority}</Badge>
+                        </div>
+                        <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{t.description}</p>
+                        <div className="mt-3 flex items-center justify-between">
+                          <button onClick={(e) => { e.stopPropagation(); onNavigate("detail", { clientId: t.clientId }); }} className="text-xs text-primary hover:underline">
+                            {client?.name}
+                          </button>
+                          <span className="text-xs text-muted-foreground">{t.dueDate}</span>
+                        </div>
+                        {col !== "完了" && (
+                          <div className="mt-3 flex gap-1" onClick={(e) => e.stopPropagation()}>
+                            {col === "未着手" && (
+                              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onUpdateStatus(t.id, "対応中")}>着手する</Button>
+                            )}
+                            {col === "対応中" && (
+                              <Button size="sm" className="h-7 text-xs" onClick={() => onUpdateStatus(t.id, "完了")}>
+                                <CheckCircle2 className="h-3 w-3" />完了
+                              </Button>
+                            )}
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+                {colTasks.length === 0 && (
+                  <p className="py-6 text-center text-xs text-muted-foreground">タスクなし</p>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ─── Page: Notification Center ─────────────────────────────────────────────
+
+function NotificationCenterPage({
+  notifications,
+  onNavigate,
+  onMarkRead,
+  onMarkAllRead,
+}: {
+  notifications: Notification[];
+  onNavigate: NavigateFn;
+  onMarkRead: (id: string) => void;
+  onMarkAllRead: () => void;
+}) {
+  const [filter, setFilter] = useState<string>("all");
+  const unread = notifications.filter((n) => !n.read).length;
+
+  const filtered = notifications.filter((n) => {
+    if (filter === "unread") return !n.read;
+    if (filter !== "all") return n.type === filter;
+    return true;
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap gap-2">
+          {[
+            { value: "all", label: `すべて (${notifications.length})` },
+            { value: "unread", label: `未読 (${unread})` },
+            { value: "alert", label: "アラート" },
+            { value: "task", label: "タスク" },
+            { value: "info", label: "お知らせ" },
+          ].map((f) => (
+            <button key={f.value} onClick={() => setFilter(f.value)} className={cn("rounded-full px-3 py-1.5 text-xs font-medium transition-colors", filter === f.value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80")}>
+              {f.label}
+            </button>
+          ))}
+        </div>
+        {unread > 0 && (
+          <Button variant="outline" size="sm" onClick={onMarkAllRead}>すべて既読にする</Button>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        {filtered.map((n) => (
+          <Card key={n.id} className={cn("transition-colors", !n.read && "border-primary/20 bg-primary/[0.02]")}>
+            <CardContent className="flex gap-4 p-4">
+              <div className={cn("mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full", n.type === "alert" ? "bg-red-100 text-red-600" : n.type === "task" ? "bg-yellow-100 text-yellow-700" : "bg-blue-100 text-blue-600")}>
+                {n.type === "alert" ? <AlertTriangle className="h-4 w-4" /> : n.type === "task" ? <ListTodo className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2">
+                  <p className={cn("text-sm font-semibold", !n.read && "text-foreground")}>{n.title}</p>
+                  {!n.read && <span className="h-2 w-2 shrink-0 rounded-full bg-primary mt-1.5" />}
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">{n.body}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-muted-foreground">{n.time}</span>
+                  {n.clientId && (
+                    <button onClick={() => onNavigate("detail", { clientId: n.clientId })} className="text-xs text-primary hover:underline">
+                      顧問先を見る
+                    </button>
+                  )}
+                  {n.findingId && (
+                    <button onClick={() => onNavigate("audit-detail", { findingId: n.findingId, clientId: n.clientId })} className="text-xs text-primary hover:underline">
+                      監査詳細
+                    </button>
+                  )}
+                  {!n.read && (
+                    <button onClick={() => onMarkRead(n.id)} className="text-xs text-muted-foreground hover:text-foreground">
+                      既読にする
+                    </button>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Page: Client Register ─────────────────────────────────────────────────
+
+function ClientRegisterPage({ onNavigate, onRegister }: { onNavigate: NavigateFn; onRegister: (client: Client) => void }) {
+  const [step, setStep] = useState(1);
+  const [form, setForm] = useState({
+    name: "", contact: "", contactEmail: "", contactPhone: "", employees: "", plan: "スタンダード" as Plan,
+    address: "", industry: "", corporateNumber: "", contractStart: "2026/08/05",
+  });
+  const [submitted, setSubmitted] = useState(false);
+
+  const update = (key: string, val: string) => setForm((f) => ({ ...f, [key]: val }));
+
+  const handleSubmit = () => {
+    const newClient: Client = {
+      id: String(Date.now()),
+      name: form.name,
+      contact: form.contact,
+      contactEmail: form.contactEmail,
+      contactPhone: form.contactPhone,
+      employees: parseInt(form.employees) || 0,
+      plan: form.plan,
+      risk: "低",
+      lastContact: "2026/08/05",
+      address: form.address,
+      contractStart: form.contractStart,
+      riskScore: 15,
+      industry: form.industry,
+      corporateNumber: form.corporateNumber,
+    };
+    onRegister(newClient);
+    setSubmitted(true);
+  };
+
+  if (submitted) {
+    return (
+      <div className="mx-auto max-w-lg py-16 text-center">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
+          <CheckCircle2 className="h-8 w-8 text-green-600" />
+        </div>
+        <h2 className="mt-4 text-xl font-bold">顧問先を登録しました</h2>
+        <p className="mt-2 text-sm text-muted-foreground">{form.name} を顧問先一覧に追加しました</p>
+        <div className="mt-6 flex justify-center gap-3">
+          <Button variant="outline" onClick={() => { setSubmitted(false); setStep(1); setForm({ name: "", contact: "", contactEmail: "", contactPhone: "", employees: "", plan: "スタンダード", address: "", industry: "", corporateNumber: "", contractStart: "2026/08/05" }); }}>
+            続けて登録
+          </Button>
+          <Button onClick={() => onNavigate("clients")}>顧問先一覧へ</Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div>
+        <h2 className="text-lg font-bold">新規顧問先登録</h2>
+        <p className="text-sm text-muted-foreground">顧問契約を開始する企業の情報を入力してください</p>
+      </div>
+
+      {/* Steps */}
+      <div className="flex items-center gap-2">
+        {["基本情報", "契約情報", "確認"].map((s, i) => (
+          <div key={s} className="flex items-center gap-2">
+            <div className={cn("flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold", step > i + 1 ? "bg-primary text-primary-foreground" : step === i + 1 ? "bg-primary/10 text-primary ring-2 ring-primary" : "bg-muted text-muted-foreground")}>
+              {step > i + 1 ? <Check className="h-3.5 w-3.5" /> : i + 1}
+            </div>
+            <span className={cn("text-xs font-medium", step === i + 1 ? "text-primary" : "text-muted-foreground")}>{s}</span>
+            {i < 2 && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+          </div>
+        ))}
+      </div>
+
+      <Card>
+        <CardContent className="p-6 space-y-4">
+          {step === 1 && (
+            <>
+              <div className="space-y-2">
+                <Label>会社名 <span className="text-red-500">*</span></Label>
+                <div className="relative"><Building2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={form.name} onChange={(e) => update("name", e.target.value)} className="pl-9" placeholder="株式会社〇〇" /></div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2"><Label>担当者名 <span className="text-red-500">*</span></Label><Input value={form.contact} onChange={(e) => update("contact", e.target.value)} placeholder="田中 太郎" /></div>
+                <div className="space-y-2"><Label>業種</Label><Input value={form.industry} onChange={(e) => update("industry", e.target.value)} placeholder="IT・通信" /></div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2"><Label>メールアドレス</Label><div className="relative"><Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={form.contactEmail} onChange={(e) => update("contactEmail", e.target.value)} className="pl-9" /></div></div>
+                <div className="space-y-2"><Label>電話番号</Label><div className="relative"><Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={form.contactPhone} onChange={(e) => update("contactPhone", e.target.value)} className="pl-9" /></div></div>
+              </div>
+              <div className="space-y-2"><Label>所在地</Label><div className="relative"><MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={form.address} onChange={(e) => update("address", e.target.value)} className="pl-9" placeholder="東京都..." /></div></div>
+            </>
+          )}
+          {step === 2 && (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2"><Label>従業員数</Label><div className="relative"><Users className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input type="number" value={form.employees} onChange={(e) => update("employees", e.target.value)} className="pl-9" placeholder="50" /></div></div>
+                <div className="space-y-2"><Label>契約プラン</Label><Select value={form.plan} onChange={(v) => update("plan", v)} options={[{ value: "スタンダード", label: "スタンダード" }, { value: "プレミアム", label: "プレミアム" }, { value: "エンタープライズ", label: "エンタープライズ" }]} /></div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2"><Label>法人番号</Label><Input value={form.corporateNumber} onChange={(e) => update("corporateNumber", e.target.value)} placeholder="1234567890123" /></div>
+                <div className="space-y-2"><Label>契約開始日</Label><Input value={form.contractStart} onChange={(e) => update("contractStart", e.target.value)} /></div>
+              </div>
+            </>
+          )}
+          {step === 3 && (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">以下の内容で登録します。よろしいですか？</p>
+              {[
+                { label: "会社名", value: form.name }, { label: "担当者", value: form.contact },
+                { label: "従業員数", value: `${form.employees}名` }, { label: "プラン", value: form.plan },
+                { label: "所在地", value: form.address }, { label: "契約開始日", value: form.contractStart },
+              ].map((r) => (
+                <div key={r.label} className="flex justify-between rounded-lg border px-4 py-2.5 text-sm">
+                  <span className="text-muted-foreground">{r.label}</span>
+                  <span className="font-medium">{r.value || "—"}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="flex justify-between">
+        <Button variant="outline" onClick={() => step > 1 ? setStep(step - 1) : onNavigate("clients")}>
+          {step > 1 ? "戻る" : "キャンセル"}
+        </Button>
+        {step < 3 ? (
+          <Button onClick={() => setStep(step + 1)} disabled={step === 1 && !form.name}>次へ</Button>
+        ) : (
+          <Button onClick={handleSubmit} disabled={!form.name}><UserPlus className="h-4 w-4" />登録する</Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Page: Executive Report ────────────────────────────────────────────────
+
+function ExecutiveReportPage({ clientId, onNavigate, clients, findings }: { clientId?: string; onNavigate: NavigateFn; clients: Client[]; findings: AuditFinding[] }) {
+  const [selectedId, setSelectedId] = useState(clientId ?? "1");
+  const client = clients.find((c) => c.id === selectedId)!;
+  const clientFindings = findings.filter((f) => f.clientId === selectedId && !f.resolved);
+
+  const metrics = [
+    { label: "コンプライアンススコア", value: 100 - client.riskScore, unit: "点", trend: "+3", up: true, icon: <Shield className="h-5 w-5" /> },
+    { label: "有給取得率", value: 62.3, unit: "%", trend: "-4.2%", up: false, icon: <Calendar className="h-5 w-5" /> },
+    { label: "離職率（年間）", value: 8.5, unit: "%", trend: "+1.2%", up: false, icon: <Users className="h-5 w-5" /> },
+    { label: "平均残業時間", value: 22.1, unit: "h/月", trend: "+3.8h", up: false, icon: <Clock className="h-5 w-5" /> },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-lg font-bold">経営者向けレポート</h2>
+          <p className="text-sm text-muted-foreground">顧問先の経営者に共有する労務サマリーレポート</p>
+        </div>
+        <div className="flex gap-2">
+          <Select value={selectedId} onChange={setSelectedId} className="min-w-[200px]" options={clients.map((c) => ({ value: c.id, label: c.name }))} />
+          <Button variant="outline"><Download className="h-4 w-4" />PDF</Button>
+          <Button><Send className="h-4 w-4" />共有</Button>
+        </div>
+      </div>
+
+      <Card className="border-primary/20 bg-gradient-to-r from-blue-50 via-white to-white">
+        <CardContent className="p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-medium text-primary">2026年8月 月次レポート</p>
+              <h3 className="mt-1 text-xl font-bold">{client.name}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{client.industry} · {client.employees}名 · 顧問契約開始 {client.contractStart}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-muted-foreground">総合評価</p>
+              <p className={cn("text-3xl font-bold", riskColor(client.risk))}>{client.risk === "低" ? "A" : client.risk === "中" ? "B" : "C"}</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {metrics.map((m) => (
+          <Card key={m.label}>
+            <CardContent className="p-5">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">{m.label}</p>
+                  <p className="mt-1 text-2xl font-bold">{m.value}<span className="text-sm font-normal text-muted-foreground">{m.unit}</span></p>
+                  <p className={cn("mt-1 flex items-center gap-1 text-xs", m.up ? "text-green-600" : "text-red-600")}>
+                    {m.up ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                    前月比 {m.trend}
+                  </p>
+                </div>
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">{m.icon}</div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader><CardTitle className="text-base">リスク内訳</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            {[
+              { label: "労働時間管理", score: 72, color: "bg-red-500" },
+              { label: "規程・制度整備", score: 85, color: "bg-yellow-500" },
+              { label: "社会保険・給与", score: 92, color: "bg-green-500" },
+              { label: "安全衛生", score: 88, color: "bg-green-500" },
+            ].map((r) => (
+              <div key={r.label}>
+                <div className="flex justify-between text-sm"><span>{r.label}</span><span className="font-medium">{r.score}点</span></div>
+                <div className="mt-1.5 h-2 rounded-full bg-muted"><div className={cn("h-2 rounded-full", r.color)} style={{ width: `${r.score}%` }} /></div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle className="text-base">要対応事項</CardTitle><CardDescription>経営者への報告推奨事項</CardDescription></CardHeader>
+          <CardContent className="space-y-3">
+            {clientFindings.length > 0 ? clientFindings.map((f) => (
+              <button key={f.id} onClick={() => onNavigate("audit-detail", { clientId: selectedId, findingId: f.id })} className="flex w-full items-start gap-3 rounded-lg border p-3 text-left hover:bg-accent/50 transition-colors">
+                <Badge variant={riskBadgeVariant(f.risk)}>{f.risk}</Badge>
+                <div className="flex-1"><p className="text-sm font-medium">{f.title}</p><p className="text-xs text-muted-foreground mt-0.5">{f.message}</p></div>
+                <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+              </button>
+            )) : (
+              <div className="py-6 text-center"><CheckCircle2 className="mx-auto h-8 w-8 text-green-500" /><p className="mt-2 text-sm text-muted-foreground">現在、要対応事項はありません</p></div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">AIサマリーコメント</CardTitle></CardHeader>
+        <CardContent>
+          <div className="rounded-lg bg-muted/30 p-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10"><Bot className="h-4 w-4 text-primary" /></div>
+              <p className="text-sm leading-relaxed">
+                {client.name}の8月労務状況を分析しました。コンプライアンススコアは{100 - client.riskScore}点で、
+                {client.risk === "高" ? "早急な対応が必要な項目があります。" : client.risk === "中" ? "一部改善の余地があります。" : "概ね良好な状態です。"}
+                {clientFindings.length > 0 && ` 特に「${clientFindings[0].title}」について、経営判断が必要です。`}
+                詳細は添付の監査レポートをご確認ください。
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 // ─── Main App ──────────────────────────────────────────────────────────────
 
 export default function App() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [page, setPage] = useState<Page>("dashboard");
-  const [selectedClientId, setSelectedClientId] = useState<string>("1");
-  const [detailTab, setDetailTab] = useState<DetailTab | undefined>();
+  const [navParams, setNavParams] = useState<NavParams>({});
+  const [clients, setClients] = useState(CLIENTS);
   const [findings, setFindings] = useState(AUDIT_FINDINGS);
+  const [tasks, setTasks] = useState(TASKS);
+  const [notifications, setNotifications] = useState(NOTIFICATIONS);
 
-  const navigate = (p: Page, clientId?: string, tab?: DetailTab) => {
+  const navigate: NavigateFn = (p, params) => {
     setPage(p);
-    if (clientId) setSelectedClientId(clientId);
-    setDetailTab(tab);
+    if (params) setNavParams(params);
+    else setNavParams({});
   };
 
   const handleResolve = (id: string, resolved: boolean) => {
     setFindings((prev) => prev.map((f) => (f.id === id ? { ...f, resolved } : f)));
   };
 
+  const handleCreateTask = (findingId: string) => {
+    const finding = findings.find((f) => f.id === findingId);
+    if (!finding) return;
+    const existing = tasks.find((t) => t.findingId === findingId);
+    if (existing) { navigate("tasks", { clientId: finding.clientId, taskId: existing.id }); return; }
+    const newTask: Task = {
+      id: `tk${Date.now()}`,
+      title: finding.title,
+      clientId: finding.clientId,
+      findingId,
+      status: "未着手",
+      priority: finding.risk === "高" ? "高" : finding.risk === "中" ? "中" : "低",
+      dueDate: "2026/08/25",
+      assignee: "山田 社労士",
+      description: finding.recommendation,
+      createdAt: "2026/08/05",
+    };
+    setTasks((prev) => [newTask, ...prev]);
+    navigate("tasks", { clientId: finding.clientId, taskId: newTask.id });
+  };
+
+  const handleUpdateTaskStatus = (id: string, status: TaskStatus) => {
+    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, status } : t)));
+    if (status === "完了") {
+      const task = tasks.find((t) => t.id === id);
+      if (task?.findingId) handleResolve(task.findingId, true);
+    }
+  };
+
+  const handleRegister = (client: Client) => {
+    setClients((prev) => [client, ...prev]);
+  };
+
+  const handleMarkRead = (id: string) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+  };
+
+  const handleMarkAllRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  };
+
+  const unreadCount = notifications.filter((n) => !n.read).length;
+  const selectedClientId = navParams.clientId ?? "1";
+
+  if (!isLoggedIn) {
+    return <LoginPage onLogin={() => setIsLoggedIn(true)} />;
+  }
+
   const pageTitles: Record<Page, { title: string; subtitle?: string }> = {
+    login: { title: "" },
     dashboard: { title: "ダッシュボード", subtitle: "2026年8月5日（火）" },
-    clients: { title: "顧問先一覧", subtitle: `${CLIENTS.length}社を管理中` },
-    detail: { title: "顧問先詳細", subtitle: CLIENTS.find((c) => c.id === selectedClientId)?.name },
+    clients: { title: "顧問先一覧", subtitle: `${clients.length}社を管理中` },
+    detail: { title: "顧問先詳細", subtitle: clients.find((c) => c.id === selectedClientId)?.name },
     audit: { title: "AI監査", subtitle: "自動レビュー結果" },
+    "audit-detail": { title: "AI監査詳細", subtitle: findings.find((f) => f.id === navParams.findingId)?.title },
+    tasks: { title: "タスク管理", subtitle: `未完了 ${tasks.filter((t) => t.status !== "完了").length}件` },
+    notifications: { title: "通知センター", subtitle: `未読 ${unreadCount}件` },
+    register: { title: "顧問先登録", subtitle: "新規顧問先の追加" },
+    report: { title: "経営者レポート", subtitle: "労務サマリーレポート" },
     timeline: { title: "タイムライン", subtitle: "対応履歴" },
   };
 
-  const currentPage = page === "detail" ? "clients" : page;
+  const sidebarPage = ["detail", "audit-detail"].includes(page) ? "clients" : page;
 
   return (
     <div className="flex min-h-screen bg-slate-50/80">
-      <Sidebar current={currentPage} onNavigate={(p) => navigate(p)} />
+      <Sidebar current={sidebarPage} onNavigate={navigate} unreadCount={unreadCount} />
       <div className="flex min-h-screen flex-1 flex-col pb-16 lg:pb-0">
-        <Header title={pageTitles[page].title} subtitle={pageTitles[page].subtitle} />
+        <Header
+          title={pageTitles[page].title}
+          subtitle={pageTitles[page].subtitle}
+          unreadCount={unreadCount}
+          onNavigate={navigate}
+          onLogout={() => setIsLoggedIn(false)}
+        />
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          {page === "dashboard" && <DashboardPage onNavigate={navigate} />}
-          {page === "clients" && <ClientListPage onNavigate={navigate} />}
+          {page === "dashboard" && <DashboardPage onNavigate={navigate} tasks={tasks} clients={clients} notifications={notifications} />}
+          {page === "clients" && <ClientListPage onNavigate={navigate} clients={clients} />}
           {page === "detail" && (
             <ClientDetailPage
               clientId={selectedClientId}
               onNavigate={navigate}
-              initialTab={detailTab}
+              initialTab={navParams.detailTab}
+              findings={findings}
+              clients={clients}
             />
           )}
-          {page === "audit" && <AuditPage findings={findings} onResolve={handleResolve} />}
+          {page === "audit" && <AuditPage findings={findings} onResolve={handleResolve} onNavigate={navigate} />}
+          {page === "audit-detail" && navParams.findingId && (
+            <AuditDetailPage
+              findingId={navParams.findingId}
+              findings={findings}
+              tasks={tasks}
+              onNavigate={navigate}
+              onResolve={handleResolve}
+              onCreateTask={handleCreateTask}
+            />
+          )}
+          {page === "tasks" && (
+            <TaskManagementPage
+              tasks={tasks}
+              onNavigate={navigate}
+              onUpdateStatus={handleUpdateTaskStatus}
+              filterClientId={navParams.clientId}
+            />
+          )}
+          {page === "notifications" && (
+            <NotificationCenterPage
+              notifications={notifications}
+              onNavigate={navigate}
+              onMarkRead={handleMarkRead}
+              onMarkAllRead={handleMarkAllRead}
+            />
+          )}
+          {page === "register" && <ClientRegisterPage onNavigate={navigate} onRegister={handleRegister} />}
+          {page === "report" && <ExecutiveReportPage clientId={navParams.clientId} onNavigate={navigate} clients={clients} findings={findings} />}
           {page === "timeline" && <TimelinePage onNavigate={navigate} />}
         </main>
       </div>
-      <MobileNav current={currentPage} onNavigate={(p) => navigate(p)} />
+      <MobileNav current={sidebarPage} onNavigate={navigate} unreadCount={unreadCount} />
     </div>
   );
 }
