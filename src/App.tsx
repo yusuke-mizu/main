@@ -48,6 +48,16 @@ import {
   Scale,
   TrendingDown,
   Briefcase,
+  GripVertical,
+  Kanban,
+  Grid3x3,
+  UserCheck,
+  Coffee,
+  Car,
+  PhoneCall,
+  PieChart,
+  Layers,
+  FolderKanban,
 } from "lucide-react";
 
 // ─── Utility ───────────────────────────────────────────────────────────────
@@ -226,13 +236,22 @@ type Page =
   | "audit"
   | "audit-detail"
   | "tasks"
+  | "task-board"
   | "notifications"
   | "register"
   | "report"
-  | "timeline";
-type DetailTab = "概要" | "勤怠" | "給与" | "社会保険" | "AI監査";
-type TaskStatus = "未着手" | "対応中" | "完了";
+  | "timeline"
+  | "team-dashboard"
+  | "members"
+  | "member-detail"
+  | "ai-assistant"
+  | "matrix";
+type DetailTab = "概要" | "案件・タスク" | "勤怠" | "給与" | "社会保険" | "AI監査";
+type TaskStatus = "未着手" | "進行中" | "レビュー待ち" | "完了";
 type TaskPriority = "高" | "中" | "低";
+type MemberStatus = "対応中" | "外出中" | "会議中" | "離席中";
+type Department = "労務1部" | "労務2部" | "社保部" | "総務部";
+type ProjectStatus = "進行中" | "完了" | "保留";
 
 interface Client {
   id: string;
@@ -271,13 +290,47 @@ interface Task {
   id: string;
   title: string;
   clientId: string;
+  projectId: string;
   findingId?: string;
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string;
+  assigneeId: string;
   assignee: string;
   description: string;
   createdAt: string;
+}
+
+interface TeamMember {
+  id: string;
+  name: string;
+  role: string;
+  department: Department;
+  team: string;
+  email: string;
+  status: MemberStatus;
+  avatar: string;
+  assignedClientIds: string[];
+}
+
+interface Project {
+  id: string;
+  clientId: string;
+  title: string;
+  progress: number;
+  dueDate: string;
+  assigneeId: string;
+  status: ProjectStatus;
+  description: string;
+}
+
+interface MemberActivity {
+  id: string;
+  memberId: string;
+  date: string;
+  title: string;
+  clientId: string;
+  type: string;
 }
 
 interface TimelineEntry {
@@ -313,6 +366,8 @@ interface NavParams {
   findingId?: string;
   detailTab?: DetailTab;
   taskId?: string;
+  memberId?: string;
+  projectId?: string;
 }
 
 const CLIENTS: Client[] = [
@@ -395,15 +450,54 @@ const AUDIT_FINDINGS: AuditFinding[] = [
   },
 ];
 
+const MEMBERS: TeamMember[] = [
+  { id: "m1", name: "山田 太郎", role: "代表社労士", department: "労務1部", team: "Aチーム", email: "yamada@labourlink.jp", status: "対応中", avatar: "山", assignedClientIds: ["1", "2", "4", "8"] },
+  { id: "m2", name: "佐藤 美咲", role: "社労士", department: "労務1部", team: "Aチーム", email: "sato@labourlink.jp", status: "会議中", avatar: "佐", assignedClientIds: ["3", "5", "9"] },
+  { id: "m3", name: "鈴木 健一", role: "社労士", department: "労務2部", team: "Bチーム", email: "suzuki@labourlink.jp", status: "対応中", avatar: "鈴", assignedClientIds: ["6", "10"] },
+  { id: "m4", name: "田中 由美", role: "社保担当", department: "社保部", team: "Cチーム", email: "tanaka@labourlink.jp", status: "外出中", avatar: "田", assignedClientIds: ["2", "6", "7"] },
+  { id: "m5", name: "高橋 翔", role: "アシスタント", department: "総務部", team: "Aチーム", email: "takahashi@labourlink.jp", status: "対応中", avatar: "高", assignedClientIds: ["1", "4", "5"] },
+  { id: "m6", name: "伊藤 花子", role: "社労士", department: "労務2部", team: "Bチーム", email: "ito@labourlink.jp", status: "離席中", avatar: "伊", assignedClientIds: ["7", "8", "10"] },
+];
+
+const PROJECTS: Project[] = [
+  { id: "p1", clientId: "1", title: "就業規則改定", progress: 65, dueDate: "2026/08/20", assigneeId: "m1", status: "進行中", description: "36協定更新に伴う就業規則の全面改定" },
+  { id: "p2", clientId: "1", title: "残業時間改善プロジェクト", progress: 30, dueDate: "2026/09/15", assigneeId: "m5", status: "進行中", description: "残業時間削減のための運用改善" },
+  { id: "p3", clientId: "2", title: "助成金申請", progress: 90, dueDate: "2026/08/10", assigneeId: "m4", status: "進行中", description: "キャリアアップ助成金の申請支援" },
+  { id: "p4", clientId: "2", title: "算定基礎届対応", progress: 20, dueDate: "2026/08/28", assigneeId: "m4", status: "進行中", description: "2026年度算定基礎届の作成・提出" },
+  { id: "p5", clientId: "4", title: "離職率改善コンサル", progress: 15, dueDate: "2026/09/30", assigneeId: "m1", status: "進行中", description: "離職率改善のための制度設計支援" },
+  { id: "p6", clientId: "4", title: "新規入社対応", progress: 75, dueDate: "2026/08/15", assigneeId: "m5", status: "進行中", description: "新入社員3名の社保加入・就業規則説明" },
+  { id: "p7", clientId: "6", title: "労務監査", progress: 45, dueDate: "2026/08/25", assigneeId: "m3", status: "進行中", description: "年次労務監査の実施と報告" },
+  { id: "p8", clientId: "8", title: "就業規則改定", progress: 55, dueDate: "2026/08/30", assigneeId: "m6", status: "進行中", description: "テレワーク・ハラスメント防止規定の追加" },
+  { id: "p9", clientId: "7", title: "定期顧問訪問", progress: 100, dueDate: "2026/07/20", assigneeId: "m6", status: "完了", description: "7月定期訪問・労務相談" },
+  { id: "p10", clientId: "3", title: "育児介護規程整備", progress: 100, dueDate: "2026/07/15", assigneeId: "m2", status: "完了", description: "育児・介護休業規程の整備" },
+];
+
 const TASKS: Task[] = [
-  { id: "tk1", title: "36協定更新手続き", clientId: "1", findingId: "a1", status: "対応中", priority: "高", dueDate: "2026/08/20", assignee: "山田 社労士", description: "36協定の更新届出書類の作成と労基署への提出", createdAt: "2026/08/04" },
-  { id: "tk2", title: "残業時間分析レポート作成", clientId: "1", findingId: "a2", status: "未着手", priority: "中", dueDate: "2026/08/15", assignee: "山田 社労士", description: "部門別残業時間の分析と改善提案書の作成", createdAt: "2026/08/04" },
-  { id: "tk3", title: "離職率改善コンサルティング", clientId: "4", findingId: "a3", status: "未着手", priority: "高", dueDate: "2026/08/25", assignee: "山田 社労士", description: "離職理由分析と改善策の提案", createdAt: "2026/08/03" },
-  { id: "tk4", title: "就業規則改定ドラフト作成", clientId: "8", findingId: "a5", status: "対応中", priority: "中", dueDate: "2026/08/30", assignee: "山田 社労士", description: "テレワーク・ハラスメント防止規定を含む就業規則改定", createdAt: "2026/08/01" },
-  { id: "tk5", title: "算定基礎届作成・提出", clientId: "2", findingId: "a6", status: "未着手", priority: "低", dueDate: "2026/08/28", assignee: "山田 社労士", description: "2026年度算定基礎届の作成と年金事務所への提出", createdAt: "2026/08/01" },
-  { id: "tk6", title: "勤怠管理運用改善提案", clientId: "6", findingId: "a7", status: "未着手", priority: "高", dueDate: "2026/08/18", assignee: "山田 社労士", description: "勤怠管理システムの運用見直しと改善提案", createdAt: "2026/08/04" },
-  { id: "tk7", title: "定期顧問訪問（健和会）", clientId: "7", status: "未着手", priority: "中", dueDate: "2026/08/20", assignee: "山田 社労士", description: "月次定期訪問・労務相談", createdAt: "2026/08/01" },
-  { id: "tk8", title: "助成金申請書類確認", clientId: "2", status: "完了", priority: "中", dueDate: "2026/07/30", assignee: "山田 社労士", description: "キャリアアップ助成金の申請書類最終確認", createdAt: "2026/07/15" },
+  { id: "tk1", title: "36協定更新届出", clientId: "1", projectId: "p1", findingId: "a1", status: "進行中", priority: "高", dueDate: "2026/08/20", assigneeId: "m1", assignee: "山田 太郎", description: "36協定の更新届出書類の作成と労基署への提出", createdAt: "2026/08/04" },
+  { id: "tk2", title: "就業規則ドラフト作成", clientId: "1", projectId: "p1", status: "レビュー待ち", priority: "高", dueDate: "2026/08/18", assigneeId: "m5", assignee: "高橋 翔", description: "改定版就業規則のドラフト作成", createdAt: "2026/08/04" },
+  { id: "tk3", title: "残業時間分析レポート", clientId: "1", projectId: "p2", findingId: "a2", status: "未着手", priority: "中", dueDate: "2026/08/15", assigneeId: "m5", assignee: "高橋 翔", description: "部門別残業時間の分析と改善提案書", createdAt: "2026/08/04" },
+  { id: "tk4", title: "助成金申請書類確認", clientId: "2", projectId: "p3", status: "レビュー待ち", priority: "中", dueDate: "2026/08/10", assigneeId: "m4", assignee: "田中 由美", description: "キャリアアップ助成金の最終確認", createdAt: "2026/07/15" },
+  { id: "tk5", title: "算定基礎届作成", clientId: "2", projectId: "p4", findingId: "a6", status: "未着手", priority: "低", dueDate: "2026/08/28", assigneeId: "m4", assignee: "田中 由美", description: "2026年度算定基礎届の作成", createdAt: "2026/08/01" },
+  { id: "tk6", title: "離職理由分析面談", clientId: "4", projectId: "p5", findingId: "a3", status: "未着手", priority: "高", dueDate: "2026/08/25", assigneeId: "m1", assignee: "山田 太郎", description: "離職者ヒアリングと分析", createdAt: "2026/08/03" },
+  { id: "tk7", title: "新入社員社保加入手続", clientId: "4", projectId: "p6", status: "進行中", priority: "高", dueDate: "2026/08/12", assigneeId: "m5", assignee: "高橋 翔", description: "新入社員3名の社保加入届", createdAt: "2026/08/01" },
+  { id: "tk8", title: "勤怠管理改善提案", clientId: "6", projectId: "p7", findingId: "a7", status: "未着手", priority: "高", dueDate: "2026/08/18", assigneeId: "m3", assignee: "鈴木 健一", description: "勤怠管理システムの運用見直し", createdAt: "2026/08/04" },
+  { id: "tk9", title: "就業規則改定ドラフト", clientId: "8", projectId: "p8", findingId: "a5", status: "進行中", priority: "中", dueDate: "2026/08/30", assigneeId: "m6", assignee: "伊藤 花子", description: "テレワーク規定を含む就業規則改定", createdAt: "2026/08/01" },
+  { id: "tk10", title: "給与計算確認", clientId: "1", projectId: "p1", status: "完了", priority: "中", dueDate: "2026/08/05", assigneeId: "m5", assignee: "高橋 翔", description: "8月分給与計算の確認", createdAt: "2026/08/01" },
+  { id: "tk11", title: "社会保険手続き", clientId: "4", projectId: "p6", status: "進行中", priority: "中", dueDate: "2026/08/14", assigneeId: "m4", assignee: "田中 由美", description: "新入社員の社保手続き", createdAt: "2026/08/02" },
+  { id: "tk12", title: "定期顧問訪問準備", clientId: "7", projectId: "p9", status: "完了", priority: "低", dueDate: "2026/07/20", assigneeId: "m6", assignee: "伊藤 花子", description: "7月定期訪問資料の準備", createdAt: "2026/07/15" },
+  { id: "tk13", title: "労務監査報告書作成", clientId: "6", projectId: "p7", status: "進行中", priority: "高", dueDate: "2026/08/22", assigneeId: "m3", assignee: "鈴木 健一", description: "年次労務監査報告書の作成", createdAt: "2026/08/01" },
+  { id: "tk14", title: "有給取得促進策検討", clientId: "4", projectId: "p5", status: "未着手", priority: "中", dueDate: "2026/09/01", assigneeId: "m1", assignee: "山田 太郎", description: "有給取得率改善の施策検討", createdAt: "2026/08/03" },
+  { id: "tk15", title: "就業規則説明会", clientId: "3", projectId: "p10", status: "完了", priority: "低", dueDate: "2026/07/10", assigneeId: "m2", assignee: "佐藤 美咲", description: "従業員向け規程説明会", createdAt: "2026/07/01" },
+];
+
+const MEMBER_ACTIVITIES: MemberActivity[] = [
+  { id: "ma1", memberId: "m1", date: "2026/08/05 10:30", title: "36協定更新打合せ", clientId: "1", type: "面談" },
+  { id: "ma2", memberId: "m1", date: "2026/08/04 15:00", title: "離職率分析レポート提出", clientId: "4", type: "報告" },
+  { id: "ma3", memberId: "m2", date: "2026/08/05 09:00", title: "就業規則レビュー", clientId: "5", type: "レビュー" },
+  { id: "ma4", memberId: "m3", date: "2026/08/04 14:00", title: "労務監査実施", clientId: "6", type: "監査" },
+  { id: "ma5", memberId: "m4", date: "2026/08/05 11:00", title: "算定基礎届データ収集", clientId: "2", type: "事務" },
+  { id: "ma6", memberId: "m5", date: "2026/08/05 13:30", title: "給与計算確認完了", clientId: "1", type: "確認" },
+  { id: "ma7", memberId: "m6", date: "2026/08/03 16:00", title: "就業規則改定草案作成", clientId: "8", type: "作成" },
 ];
 
 const TIMELINE: TimelineEntry[] = [
@@ -447,7 +541,97 @@ function riskColor(risk: RiskLevel) {
 }
 
 function taskStatusColor(status: TaskStatus) {
-  return status === "完了" ? "text-green-600 bg-green-50" : status === "対応中" ? "text-blue-600 bg-blue-50" : "text-gray-600 bg-gray-50";
+  const map: Record<TaskStatus, string> = {
+    "完了": "text-green-600 bg-green-50",
+    "進行中": "text-blue-600 bg-blue-50",
+    "レビュー待ち": "text-purple-600 bg-purple-50",
+    "未着手": "text-gray-600 bg-gray-50",
+  };
+  return map[status];
+}
+
+function memberStatusColor(status: MemberStatus) {
+  const map: Record<MemberStatus, string> = {
+    "対応中": "bg-green-100 text-green-700",
+    "外出中": "bg-blue-100 text-blue-700",
+    "会議中": "bg-yellow-100 text-yellow-700",
+    "離席中": "bg-gray-100 text-gray-600",
+  };
+  return map[status];
+}
+
+function memberStatusIcon(status: MemberStatus) {
+  const map: Record<MemberStatus, React.ReactNode> = {
+    "対応中": <UserCheck className="h-3 w-3" />,
+    "外出中": <Car className="h-3 w-3" />,
+    "会議中": <PhoneCall className="h-3 w-3" />,
+    "離席中": <Coffee className="h-3 w-3" />,
+  };
+  return map[status];
+}
+
+function isOverdue(dueDate: string) {
+  return dueDate < "2026/08/05";
+}
+
+function getMemberStats(memberId: string, tasks: Task[], projects: Project[]) {
+  const memberTasks = tasks.filter((t) => t.assigneeId === memberId);
+  const done = memberTasks.filter((t) => t.status === "完了").length;
+  const inProgress = memberTasks.filter((t) => t.status === "進行中" || t.status === "レビュー待ち").length;
+  const memberProjects = projects.filter((p) => p.assigneeId === memberId && p.status === "進行中");
+  return {
+    totalTasks: memberTasks.length,
+    inProgress,
+    done,
+    completionRate: memberTasks.length ? Math.round((done / memberTasks.length) * 100) : 0,
+    activeProjects: memberProjects.length,
+  };
+}
+
+function SimpleBarChart({ data, label }: { data: { name: string; value: number; color?: string }[]; label?: string }) {
+  const max = Math.max(...data.map((d) => d.value), 1);
+  return (
+    <div className="space-y-3">
+      {label && <p className="text-xs font-medium text-muted-foreground">{label}</p>}
+      {data.map((d) => (
+        <div key={d.name}>
+          <div className="flex justify-between text-xs mb-1">
+            <span className="truncate max-w-[60%]">{d.name}</span>
+            <span className="font-semibold">{d.value}</span>
+          </div>
+          <div className="h-2.5 rounded-full bg-muted">
+            <div className={cn("h-2.5 rounded-full transition-all", d.color ?? "bg-primary")} style={{ width: `${(d.value / max) * 100}%` }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SimplePieChart({ segments }: { segments: { label: string; value: number; color: string }[] }) {
+  const total = segments.reduce((s, seg) => s + seg.value, 0) || 1;
+  let cumulative = 0;
+  const gradient = segments.map((seg) => {
+    const start = (cumulative / total) * 100;
+    cumulative += seg.value;
+    const end = (cumulative / total) * 100;
+    return `${seg.color} ${start}% ${end}%`;
+  }).join(", ");
+
+  return (
+    <div className="flex items-center gap-6">
+      <div className="h-28 w-28 shrink-0 rounded-full" style={{ background: `conic-gradient(${gradient})` }} />
+      <div className="space-y-2">
+        {segments.map((seg) => (
+          <div key={seg.label} className="flex items-center gap-2 text-xs">
+            <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: seg.color }} />
+            <span>{seg.label}</span>
+            <span className="font-semibold ml-auto">{seg.value}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function priorityBadgeVariant(p: TaskPriority): "high" | "medium" | "low" {
@@ -467,21 +651,51 @@ function Sidebar({
   onNavigate: NavigateFn;
   unreadCount: number;
 }) {
-  const items: { id: Page; label: string; icon: React.ReactNode; badge?: number }[] = [
+  const mainItems: { id: Page; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: "dashboard", label: "ダッシュボード", icon: <LayoutDashboard className="h-4 w-4" /> },
     { id: "clients", label: "顧問先一覧", icon: <Building2 className="h-4 w-4" /> },
-    { id: "tasks", label: "タスク管理", icon: <ListTodo className="h-4 w-4" /> },
     { id: "audit", label: "AI監査", icon: <Bot className="h-4 w-4" /> },
     { id: "report", label: "経営者レポート", icon: <BarChart3 className="h-4 w-4" /> },
     { id: "timeline", label: "タイムライン", icon: <Clock className="h-4 w-4" /> },
     { id: "notifications", label: "通知センター", icon: <Bell className="h-4 w-4" />, badge: unreadCount },
   ];
 
+  const teamItems: { id: Page; label: string; icon: React.ReactNode }[] = [
+    { id: "team-dashboard", label: "チームダッシュボード", icon: <PieChart className="h-4 w-4" /> },
+    { id: "members", label: "メンバー一覧", icon: <Users className="h-4 w-4" /> },
+    { id: "task-board", label: "タスクボード", icon: <Kanban className="h-4 w-4" /> },
+    { id: "matrix", label: "担当マトリクス", icon: <Grid3x3 className="h-4 w-4" /> },
+    { id: "ai-assistant", label: "AI業務アシスタント", icon: <Sparkles className="h-4 w-4" /> },
+  ];
+
   const subItems: { id: Page; label: string; icon: React.ReactNode }[] = [
     { id: "register", label: "顧問先登録", icon: <UserPlus className="h-4 w-4" /> },
   ];
 
-  const activePage = ["detail", "audit-detail"].includes(current) ? "clients" : current;
+  const activePage = ["detail", "audit-detail", "member-detail"].includes(current) ? (
+    current === "member-detail" ? "members" : "clients"
+  ) : current === "tasks" ? "task-board" : current;
+
+  const navBtn = (item: { id: Page; label: string; icon: React.ReactNode; badge?: number }) => (
+    <button
+      key={item.id}
+      onClick={() => onNavigate(item.id)}
+      className={cn(
+        "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+        activePage === item.id
+          ? "bg-primary/10 text-primary"
+          : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+      )}
+    >
+      {item.icon}
+      <span className="flex-1 text-left">{item.label}</span>
+      {item.badge ? (
+        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
+          {item.badge}
+        </span>
+      ) : null}
+    </button>
+  );
 
   return (
     <aside className="hidden w-64 shrink-0 border-r bg-white lg:block">
@@ -494,27 +708,12 @@ function Sidebar({
           <p className="text-[10px] text-muted-foreground">社労士向け顧客管理</p>
         </div>
       </div>
-      <nav className="space-y-1 p-4">
-        {items.map((item) => (
-          <button
-            key={item.id}
-            onClick={() => onNavigate(item.id)}
-            className={cn(
-              "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-              activePage === item.id
-                ? "bg-primary/10 text-primary"
-                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-            )}
-          >
-            {item.icon}
-            <span className="flex-1 text-left">{item.label}</span>
-            {item.badge ? (
-              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
-                {item.badge}
-              </span>
-            ) : null}
-          </button>
-        ))}
+      <nav className="space-y-1 p-4 max-h-[calc(100vh-8rem)] overflow-y-auto">
+        <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">顧客管理</p>
+        {mainItems.map(navBtn)}
+        <div className="my-3 h-px bg-border" />
+        <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">チーム管理</p>
+        {teamItems.map(navBtn)}
         <div className="my-3 h-px bg-border" />
         {subItems.map((item) => (
           <button
@@ -532,16 +731,16 @@ function Sidebar({
           </button>
         ))}
       </nav>
-      <div className="mx-4 mt-2 rounded-xl border bg-gradient-to-br from-blue-50 to-white p-4">
+      <div className="mx-4 mb-4 rounded-xl border bg-gradient-to-br from-blue-50 to-white p-4">
         <div className="flex items-center gap-2 text-primary">
           <Sparkles className="h-4 w-4" />
-          <span className="text-xs font-semibold">AI アシスタント</span>
+          <span className="text-xs font-semibold">AI 業務アシスタント</span>
         </div>
         <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-          労務リスクを自動検知し、優先対応をサポートします。
+          業務漏れ・担当集中を自動検知します。
         </p>
-        <Button size="sm" className="mt-3 w-full" onClick={() => onNavigate("audit")}>
-          監査結果を見る
+        <Button size="sm" className="mt-3 w-full" onClick={() => onNavigate("ai-assistant")}>
+          確認する
         </Button>
       </div>
     </aside>
@@ -552,11 +751,13 @@ function MobileNav({ current, onNavigate, unreadCount }: { current: Page; onNavi
   const items: { id: Page; icon: React.ReactNode; label: string; badge?: number }[] = [
     { id: "dashboard", icon: <LayoutDashboard className="h-5 w-5" />, label: "ホーム" },
     { id: "clients", icon: <Building2 className="h-5 w-5" />, label: "顧問先" },
-    { id: "tasks", icon: <ListTodo className="h-5 w-5" />, label: "タスク" },
-    { id: "audit", icon: <Bot className="h-5 w-5" />, label: "AI監査" },
+    { id: "task-board", icon: <Kanban className="h-5 w-5" />, label: "タスク" },
+    { id: "team-dashboard", icon: <Users className="h-5 w-5" />, label: "チーム" },
     { id: "notifications", icon: <Bell className="h-5 w-5" />, label: "通知", badge: unreadCount },
   ];
-  const activePage = ["detail", "audit-detail", "register", "report"].includes(current) ? "clients" : current;
+  const activePage = ["detail", "audit-detail", "register", "report", "member-detail", "members", "matrix", "ai-assistant", "tasks"].includes(current)
+    ? (current === "member-detail" ? "team-dashboard" : current === "detail" ? "clients" : "team-dashboard")
+    : current;
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 border-t bg-white lg:hidden">
@@ -800,7 +1001,8 @@ function DashboardPage({ onNavigate, tasks, clients, notifications: notifs }: { 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { label: "AI監査を確認", desc: "未対応の指摘を確認", icon: <Bot className="h-5 w-5" />, page: "audit" as Page },
-          { label: "タスク管理", desc: "対応中のタスク一覧", icon: <ListTodo className="h-5 w-5" />, page: "tasks" as Page },
+          { label: "タスクボード", desc: "カンバンで進捗管理", icon: <Kanban className="h-5 w-5" />, page: "task-board" as Page },
+          { label: "チーム管理", desc: "メンバー稼働状況", icon: <Users className="h-5 w-5" />, page: "team-dashboard" as Page },
           { label: "顧問先を登録", desc: "新規顧問先の追加", icon: <UserPlus className="h-5 w-5" />, page: "register" as Page },
           { label: "レポート生成", desc: "経営者向けレポート", icon: <BarChart3 className="h-5 w-5" />, page: "report" as Page },
         ].map((a) => (
@@ -1060,20 +1262,29 @@ function ClientDetailPage({
   initialTab,
   findings,
   clients,
+  tasks,
+  projects,
+  members,
 }: {
   clientId: string;
   onNavigate: NavigateFn;
   initialTab?: DetailTab;
   findings: AuditFinding[];
   clients: Client[];
+  tasks: Task[];
+  projects: Project[];
+  members: TeamMember[];
 }) {
   const client = clients.find((c) => c.id === clientId)!;
   const [tab, setTab] = useState<DetailTab>(initialTab ?? "概要");
   const clientTimeline = TIMELINE.filter((t) => t.clientId === clientId);
   const clientFindings = findings.filter((a) => a.clientId === clientId);
   const openFindings = clientFindings.filter((f) => !f.resolved);
+  const clientProjects = projects.filter((p) => p.clientId === clientId);
+  const clientTasks = tasks.filter((t) => t.clientId === clientId);
+  const primaryMember = members.find((m) => m.assignedClientIds.includes(clientId));
 
-  const tabs: DetailTab[] = ["概要", "勤怠", "給与", "社会保険", "AI監査"];
+  const tabs: DetailTab[] = ["概要", "案件・タスク", "勤怠", "給与", "社会保険", "AI監査"];
 
   return (
     <div className="space-y-4">
@@ -1094,6 +1305,11 @@ function ClientDetailPage({
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Badge variant={riskBadgeVariant(client.risk)}>リスク: {client.risk}</Badge>
                   <Badge variant="secondary">{client.plan}</Badge>
+                  {primaryMember && (
+                    <Badge variant="outline" className="gap-1">
+                      <UserCheck className="h-3 w-3" />担当: {primaryMember.name}
+                    </Badge>
+                  )}
                 </div>
               </div>
             </div>
@@ -1106,9 +1322,9 @@ function ClientDetailPage({
                 <BarChart3 className="h-4 w-4" />
                 経営者レポート
               </Button>
-              <Button variant="outline" onClick={() => onNavigate("tasks", { clientId })}>
-                <ListTodo className="h-4 w-4" />
-                タスク管理
+              <Button variant="outline" onClick={() => onNavigate("task-board", { clientId })}>
+                <Kanban className="h-4 w-4" />
+                タスクボード
               </Button>
             </div>
           </div>
@@ -1211,6 +1427,86 @@ function ClientDetailPage({
                   )}
                 </div>
               </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {tab === "案件・タスク" && (
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Card><CardContent className="p-4 text-center">
+              <p className="text-2xl font-bold text-primary">{clientProjects.filter((p) => p.status === "進行中").length}</p>
+              <p className="text-xs text-muted-foreground mt-1">進行中案件</p>
+            </CardContent></Card>
+            <Card><CardContent className="p-4 text-center">
+              <p className="text-2xl font-bold">{clientTasks.filter((t) => t.status !== "完了").length}</p>
+              <p className="text-xs text-muted-foreground mt-1">未完了タスク</p>
+            </CardContent></Card>
+            <Card><CardContent className="p-4 text-center">
+              <p className="text-2xl font-bold text-red-600">{clientTasks.filter((t) => isOverdue(t.dueDate) && t.status !== "完了").length}</p>
+              <p className="text-xs text-muted-foreground mt-1">期限超過</p>
+            </CardContent></Card>
+          </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base"><FolderKanban className="h-4 w-4 text-primary" />案件一覧</CardTitle>
+              <CardDescription>{client.name} に紐づく案件</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {clientProjects.map((p) => {
+                const assignee = members.find((m) => m.id === p.assigneeId);
+                const projectTasks = clientTasks.filter((t) => t.projectId === p.id);
+                return (
+                  <div key={p.id} className="rounded-lg border p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold">{p.title}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{p.description}</p>
+                      </div>
+                      <Badge variant={p.status === "完了" ? "low" : "secondary"}>{p.status}</Badge>
+                    </div>
+                    <div className="mt-3 flex items-center gap-4 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1"><Users className="h-3 w-3" />{assignee?.name}</span>
+                      <span className="flex items-center gap-1"><Calendar className="h-3 w-3" />{p.dueDate}</span>
+                      <span className="flex items-center gap-1"><ListTodo className="h-3 w-3" />{projectTasks.length}タスク</span>
+                    </div>
+                    <div className="mt-2">
+                      <div className="flex justify-between text-xs mb-1"><span>進捗</span><span className="font-semibold">{p.progress}%</span></div>
+                      <div className="h-2 rounded-full bg-muted"><div className="h-2 rounded-full bg-primary transition-all" style={{ width: `${p.progress}%` }} /></div>
+                    </div>
+                  </div>
+                );
+              })}
+              {clientProjects.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">案件がありません</p>}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base"><ListTodo className="h-4 w-4 text-primary" />関連タスク</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {clientTasks.map((t) => {
+                const project = projects.find((p) => p.id === t.projectId);
+                return (
+                  <button key={t.id} onClick={() => onNavigate("task-board", { clientId, taskId: t.id })} className="flex w-full items-center gap-3 rounded-lg border p-3 text-left hover:bg-accent/50 transition-colors">
+                    <Checkbox checked={t.status === "完了"} onChange={() => {}} />
+                    <div className="flex-1 min-w-0">
+                      <p className={cn("text-sm font-medium", t.status === "完了" && "line-through text-muted-foreground")}>{t.title}</p>
+                      <div className="flex flex-wrap gap-2 mt-1">
+                        {project && <Badge variant="outline" className="text-[10px]">{project.title}</Badge>}
+                        <span className={cn("text-[10px] rounded-full px-2 py-0.5", taskStatusColor(t.status))}>{t.status}</span>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <Badge variant={priorityBadgeVariant(t.priority)}>{t.priority}</Badge>
+                      <p className={cn("text-xs mt-1", isOverdue(t.dueDate) && t.status !== "完了" ? "text-red-600 font-semibold" : "text-muted-foreground")}>{t.dueDate}</p>
+                    </div>
+                  </button>
+                );
+              })}
             </CardContent>
           </Card>
         </div>
@@ -1633,7 +1929,7 @@ function AuditDetailPage({
                   <Badge variant={priorityBadgeVariant(relatedTask.priority)}>優先度: {relatedTask.priority}</Badge>
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">期限: {relatedTask.dueDate}</p>
-                <Button size="sm" className="mt-3 w-full" onClick={() => onNavigate("tasks", { clientId: client.id, taskId: relatedTask.id })}>
+                <Button size="sm" className="mt-3 w-full" onClick={() => onNavigate("task-board", { clientId: client.id, taskId: relatedTask.id })}>
                   タスク詳細を見る
                 </Button>
               </CardContent>
@@ -1658,7 +1954,7 @@ function AuditDetailPage({
               {[
                 { step: "1", label: "指摘を確認", done: true },
                 { step: "2", label: "タスクを作成", done: !!relatedTask },
-                { step: "3", label: "対応を実施", done: relatedTask?.status === "対応中" || relatedTask?.status === "完了" },
+                { step: "3", label: "対応を実施", done: relatedTask?.status === "進行中" || relatedTask?.status === "レビュー待ち" || relatedTask?.status === "完了" },
                 { step: "4", label: "対応済みにする", done: finding.resolved },
               ].map((s) => (
                 <div key={s.step} className="flex items-center gap-3">
@@ -1684,7 +1980,149 @@ function Check({ className }: { className?: string }) {
   );
 }
 
-// ─── Page: Task Management ─────────────────────────────────────────────────
+// ─── Page: Task Board (Kanban + D&D) ───────────────────────────────────────
+
+function TaskBoardPage({
+  tasks,
+  projects,
+  clients,
+  members,
+  onNavigate,
+  onUpdateStatus,
+  filterClientId,
+}: {
+  tasks: Task[];
+  projects: Project[];
+  clients: Client[];
+  members: TeamMember[];
+  onNavigate: NavigateFn;
+  onUpdateStatus: (id: string, status: TaskStatus) => void;
+  filterClientId?: string;
+}) {
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [memberFilter, setMemberFilter] = useState("all");
+  const [priorityFilter, setPriorityFilter] = useState("all");
+
+  const columns: TaskStatus[] = ["未着手", "進行中", "レビュー待ち", "完了"];
+
+  const filtered = useMemo(() => {
+    return tasks.filter((t) => {
+      if (filterClientId && t.clientId !== filterClientId) return false;
+      if (memberFilter !== "all" && t.assigneeId !== memberFilter) return false;
+      if (priorityFilter !== "all" && t.priority !== priorityFilter) return false;
+      return true;
+    });
+  }, [tasks, filterClientId, memberFilter, priorityFilter]);
+
+  const handleDrop = (col: TaskStatus) => {
+    if (draggedId) {
+      onUpdateStatus(draggedId, col);
+      setDraggedId(null);
+    }
+  };
+
+  const colColors: Record<TaskStatus, string> = {
+    "未着手": "border-t-gray-400",
+    "進行中": "border-t-blue-500",
+    "レビュー待ち": "border-t-purple-500",
+    "完了": "border-t-green-500",
+  };
+
+  return (
+    <div className="space-y-4">
+      {filterClientId && (
+        <div className="flex items-center gap-2 rounded-lg border bg-primary/5 px-4 py-2 text-sm">
+          <Building2 className="h-4 w-4 text-primary" />
+          <span>フィルタ中:</span>
+          <span className="font-semibold">{clients.find((c) => c.id === filterClientId)?.name}</span>
+          <button onClick={() => onNavigate("task-board")} className="ml-auto text-xs text-primary hover:underline">解除</button>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap gap-2">
+          <Select value={memberFilter} onChange={setMemberFilter} options={[
+            { value: "all", label: "担当者: すべて" },
+            ...members.map((m) => ({ value: m.id, label: m.name })),
+          ]} />
+          <Select value={priorityFilter} onChange={setPriorityFilter} options={[
+            { value: "all", label: "優先度: すべて" },
+            { value: "高", label: "高" }, { value: "中", label: "中" }, { value: "低", label: "低" },
+          ]} />
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {filtered.length}件 · 期限超過 <span className="text-red-600 font-semibold">{filtered.filter((t) => isOverdue(t.dueDate) && t.status !== "完了").length}</span>件
+        </p>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {columns.map((col) => {
+          const colTasks = filtered.filter((t) => t.status === col);
+          return (
+            <div
+              key={col}
+              className={cn("rounded-xl border border-t-4 bg-muted/20 p-3 min-h-[400px]", colColors[col])}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => handleDrop(col)}
+            >
+              <div className="mb-3 flex items-center justify-between px-1">
+                <h3 className="text-sm font-semibold">{col}</h3>
+                <Badge variant="secondary">{colTasks.length}</Badge>
+              </div>
+              <div className="space-y-2">
+                {colTasks.map((t) => {
+                  const client = clients.find((c) => c.id === t.clientId);
+                  const project = projects.find((p) => p.id === t.projectId);
+                  const overdue = isOverdue(t.dueDate) && t.status !== "完了";
+                  return (
+                    <Card
+                      key={t.id}
+                      draggable
+                      onDragStart={() => setDraggedId(t.id)}
+                      onDragEnd={() => setDraggedId(null)}
+                      className={cn("cursor-grab active:cursor-grabbing transition-shadow hover:shadow-md", draggedId === t.id && "opacity-50 ring-2 ring-primary")}
+                    >
+                      <CardContent className="p-3">
+                        <div className="flex items-start gap-2">
+                          <GripVertical className="h-4 w-4 shrink-0 text-muted-foreground mt-0.5" />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-start justify-between gap-1">
+                              <p className="text-sm font-semibold leading-snug">{t.title}</p>
+                              <Badge variant={priorityBadgeVariant(t.priority)} className="shrink-0">{t.priority}</Badge>
+                            </div>
+                            <button onClick={() => onNavigate("detail", { clientId: t.clientId, detailTab: "案件・タスク" })} className="mt-1 text-xs text-primary hover:underline truncate block max-w-full">
+                              {client?.name}
+                            </button>
+                            {project && (
+                              <p className="mt-0.5 text-[10px] text-muted-foreground flex items-center gap-1">
+                                <Layers className="h-3 w-3" />{project.title}
+                              </p>
+                            )}
+                            <div className="mt-2 flex items-center justify-between">
+                              <span className="text-[10px] text-muted-foreground">{t.assignee}</span>
+                              <span className={cn("text-[10px]", overdue ? "text-red-600 font-bold" : "text-muted-foreground")}>{t.dueDate}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+                {colTasks.length === 0 && (
+                  <div className="rounded-lg border border-dashed py-8 text-center text-xs text-muted-foreground">
+                    ここにドロップ
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ─── Page: Task Management (List view) ─────────────────────────────────────
 
 function TaskManagementPage({
   tasks,
@@ -1709,7 +2147,7 @@ function TaskManagementPage({
     });
   }, [tasks, filterClientId, statusFilter, priorityFilter]);
 
-  const columns: TaskStatus[] = ["未着手", "対応中", "完了"];
+  const columns: TaskStatus[] = ["未着手", "進行中", "レビュー待ち", "完了"];
 
   return (
     <div className="space-y-4">
@@ -1761,9 +2199,12 @@ function TaskManagementPage({
                         {col !== "完了" && (
                           <div className="mt-3 flex gap-1" onClick={(e) => e.stopPropagation()}>
                             {col === "未着手" && (
-                              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onUpdateStatus(t.id, "対応中")}>着手する</Button>
+                              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onUpdateStatus(t.id, "進行中")}>着手する</Button>
                             )}
-                            {col === "対応中" && (
+                            {col === "進行中" && (
+                              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onUpdateStatus(t.id, "レビュー待ち")}>レビュー依頼</Button>
+                            )}
+                            {col === "レビュー待ち" && (
                               <Button size="sm" className="h-7 text-xs" onClick={() => onUpdateStatus(t.id, "完了")}>
                                 <CheckCircle2 className="h-3 w-3" />完了
                               </Button>
@@ -2121,6 +2562,471 @@ function ExecutiveReportPage({ clientId, onNavigate, clients, findings }: { clie
   );
 }
 
+// ─── Page: Team Dashboard ────────────────────────────────────────────────────
+
+function TeamDashboardPage({ tasks, projects, clients, members }: { tasks: Task[]; projects: Project[]; clients: Client[]; members: TeamMember[] }) {
+  const today = "2026/08/05";
+  const todayTasks = tasks.filter((t) => t.dueDate === today || (t.status !== "完了" && !isOverdue(t.dueDate)));
+  const notStarted = tasks.filter((t) => t.status === "未着手").length;
+  const inProgress = tasks.filter((t) => t.status === "進行中" || t.status === "レビュー待ち").length;
+  const overdue = tasks.filter((t) => isOverdue(t.dueDate) && t.status !== "完了").length;
+  const done = tasks.filter((t) => t.status === "完了").length;
+  const completionRate = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+
+  const byMember = members.map((m) => ({
+    name: m.name.split(" ")[0],
+    value: tasks.filter((t) => t.assigneeId === m.id && t.status !== "完了").length,
+    color: "bg-primary",
+  }));
+
+  const byClient = clients.slice(0, 6).map((c) => ({
+    name: c.name.replace(/株式会社|有限会社|合同会社|医療法人社団 /g, "").slice(0, 8),
+    value: tasks.filter((t) => t.clientId === c.id && t.status !== "完了").length,
+    color: "bg-blue-500",
+  })).filter((d) => d.value > 0);
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <StatCard label="本日のタスク" value={`${todayTasks.length}件`} icon={<Calendar className="h-5 w-5" />} />
+        <StatCard label="未着手" value={`${notStarted}件`} icon={<Clock className="h-5 w-5" />} accent="text-gray-600" />
+        <StatCard label="進行中" value={`${inProgress}件`} icon={<Activity className="h-5 w-5" />} accent="text-blue-600" />
+        <StatCard label="期限超過" value={`${overdue}件`} icon={<AlertTriangle className="h-5 w-5" />} accent="text-red-600" />
+        <StatCard label="完了率" value={`${completionRate}%`} icon={<CheckCircle2 className="h-5 w-5" />} accent="text-green-600" trend={`完了 ${done}件`} />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-1">
+          <CardHeader><CardTitle className="text-base">チーム稼働状況</CardTitle><CardDescription>タスクステータス分布</CardDescription></CardHeader>
+          <CardContent>
+            <SimplePieChart segments={[
+              { label: "未着手", value: notStarted, color: "#9ca3af" },
+              { label: "進行中", value: tasks.filter((t) => t.status === "進行中").length, color: "#3b82f6" },
+              { label: "レビュー待ち", value: tasks.filter((t) => t.status === "レビュー待ち").length, color: "#a855f7" },
+              { label: "完了", value: done, color: "#22c55e" },
+            ]} />
+          </CardContent>
+        </Card>
+        <Card className="lg:col-span-1">
+          <CardHeader><CardTitle className="text-base">担当者別件数</CardTitle><CardDescription>未完了タスク</CardDescription></CardHeader>
+          <CardContent><SimpleBarChart data={byMember} /></CardContent>
+        </Card>
+        <Card className="lg:col-span-1">
+          <CardHeader><CardTitle className="text-base">顧客別件数</CardTitle><CardDescription>未完了タスク</CardDescription></CardHeader>
+          <CardContent><SimpleBarChart data={byClient} /></CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader><CardTitle className="text-base">進行中案件</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            {projects.filter((p) => p.status === "進行中").slice(0, 5).map((p) => {
+              const client = clients.find((c) => c.id === p.clientId);
+              const assignee = members.find((m) => m.id === p.assigneeId);
+              return (
+                <div key={p.id} className="rounded-lg border p-3">
+                  <div className="flex justify-between"><p className="text-sm font-semibold">{p.title}</p><span className="text-xs font-bold text-primary">{p.progress}%</span></div>
+                  <p className="text-xs text-muted-foreground mt-0.5">{client?.name} · {assignee?.name}</p>
+                  <div className="mt-2 h-1.5 rounded-full bg-muted"><div className="h-1.5 rounded-full bg-primary" style={{ width: `${p.progress}%` }} /></div>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle className="text-base">メンバーステータス</CardTitle></CardHeader>
+          <CardContent className="space-y-2">
+            {members.map((m) => (
+              <div key={m.id} className="flex items-center gap-3 rounded-lg border p-3">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{m.avatar}</div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium">{m.name}</p>
+                  <p className="text-xs text-muted-foreground">{m.role} · {m.team}</p>
+                </div>
+                <span className={cn("flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium", memberStatusColor(m.status))}>
+                  {memberStatusIcon(m.status)}{m.status}
+                </span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+// ─── Page: Members List ──────────────────────────────────────────────────────
+
+function MembersPage({ members, tasks, projects, onNavigate }: { members: TeamMember[]; tasks: Task[]; projects: Project[]; clients: Client[]; onNavigate: NavigateFn }) {
+  const [search, setSearch] = useState("");
+  const [deptFilter, setDeptFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+
+  const filtered = members.filter((m) => {
+    if (search && !m.name.includes(search) && !m.role.includes(search)) return false;
+    if (deptFilter !== "all" && m.department !== deptFilter) return false;
+    if (statusFilter !== "all" && m.status !== statusFilter) return false;
+    return true;
+  });
+
+  return (
+    <div className="space-y-4">
+      <Card><CardContent className="p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input placeholder="名前・役職で検索..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Select value={deptFilter} onChange={setDeptFilter} options={[
+              { value: "all", label: "部署: すべて" },
+              ...(["労務1部", "労務2部", "社保部", "総務部"] as Department[]).map((d) => ({ value: d, label: d })),
+            ]} />
+            <Select value={statusFilter} onChange={setStatusFilter} options={[
+              { value: "all", label: "ステータス: すべて" },
+              ...(["対応中", "外出中", "会議中", "離席中"] as MemberStatus[]).map((s) => ({ value: s, label: s })),
+            ]} />
+          </div>
+        </div>
+      </CardContent></Card>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {filtered.map((m) => {
+          const stats = getMemberStats(m.id, tasks, projects);
+          return (
+            <Card key={m.id} className="cursor-pointer transition-shadow hover:shadow-md" onClick={() => onNavigate("member-detail", { memberId: m.id })}>
+              <CardContent className="p-5">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-lg font-bold text-primary">{m.avatar}</div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between">
+                      <p className="font-semibold">{m.name}</p>
+                      <span className={cn("flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium", memberStatusColor(m.status))}>
+                        {memberStatusIcon(m.status)}{m.status}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{m.role} · {m.department}</p>
+                  </div>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  {[
+                    { label: "担当企業", value: `${m.assignedClientIds.length}社` },
+                    { label: "担当タスク", value: `${stats.totalTasks}件` },
+                    { label: "進行中", value: `${stats.inProgress}件` },
+                    { label: "完了率", value: `${stats.completionRate}%` },
+                  ].map((s) => (
+                    <div key={s.label} className="rounded-lg bg-muted/30 px-3 py-2 text-center">
+                      <p className="text-sm font-bold">{s.value}</p>
+                      <p className="text-[10px] text-muted-foreground">{s.label}</p>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ─── Page: Member Detail ─────────────────────────────────────────────────────
+
+function MemberDetailPage({ memberId, members, tasks, projects, clients, onNavigate }: { memberId: string; members: TeamMember[]; tasks: Task[]; projects: Project[]; clients: Client[]; onNavigate: NavigateFn }) {
+  const member = members.find((m) => m.id === memberId)!;
+  const stats = getMemberStats(memberId, tasks, projects);
+  const memberTasks = tasks.filter((t) => t.assigneeId === memberId);
+  const memberProjects = projects.filter((p) => p.assigneeId === memberId);
+  const activities = MEMBER_ACTIVITIES.filter((a) => a.memberId === memberId);
+  const assignedClients = clients.filter((c) => member.assignedClientIds.includes(c.id));
+
+  return (
+    <div className="space-y-6">
+      <Button variant="ghost" size="sm" onClick={() => onNavigate("members")} className="-ml-2">
+        <ArrowLeft className="h-4 w-4" /> メンバー一覧に戻る
+      </Button>
+
+      <Card>
+        <CardContent className="p-6">
+          <div className="flex items-start gap-4">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-2xl font-bold text-primary">{member.avatar}</div>
+            <div>
+              <h2 className="text-xl font-bold">{member.name}</h2>
+              <p className="text-sm text-muted-foreground">{member.role} · {member.department} · {member.team}</p>
+              <div className="mt-2 flex gap-2">
+                <span className={cn("flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium", memberStatusColor(member.status))}>
+                  {memberStatusIcon(member.status)}{member.status}
+                </span>
+                <Badge variant="outline">{member.email}</Badge>
+              </div>
+            </div>
+          </div>
+          <div className="mt-6 grid gap-4 sm:grid-cols-4">
+            {[
+              { label: "担当企業", value: `${assignedClients.length}社` },
+              { label: "担当タスク", value: `${stats.totalTasks}件` },
+              { label: "進行中", value: `${stats.inProgress}件` },
+              { label: "今月完了率", value: `${stats.completionRate}%` },
+            ].map((s) => (
+              <div key={s.label} className="rounded-lg border bg-muted/20 p-4 text-center">
+                <p className="text-2xl font-bold">{s.value}</p>
+                <p className="text-xs text-muted-foreground mt-1">{s.label}</p>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader><CardTitle className="text-base">担当顧客</CardTitle></CardHeader>
+          <CardContent className="space-y-2">
+            {assignedClients.map((c) => (
+              <button key={c.id} onClick={() => onNavigate("detail", { clientId: c.id })} className="flex w-full items-center gap-3 rounded-lg border p-3 text-left hover:bg-accent/50">
+                <Building2 className="h-4 w-4 text-primary shrink-0" />
+                <div className="flex-1 min-w-0"><p className="text-sm font-medium truncate">{c.name}</p><p className="text-xs text-muted-foreground">{c.employees}名 · {c.plan}</p></div>
+                <Badge variant={riskBadgeVariant(c.risk)}>{c.risk}</Badge>
+              </button>
+            ))}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle className="text-base">担当案件</CardTitle></CardHeader>
+          <CardContent className="space-y-2">
+            {memberProjects.filter((p) => p.status === "進行中").map((p) => {
+              const client = clients.find((c) => c.id === p.clientId);
+              return (
+                <div key={p.id} className="rounded-lg border p-3">
+                  <div className="flex justify-between"><p className="text-sm font-semibold">{p.title}</p><span className="text-xs font-bold">{p.progress}%</span></div>
+                  <p className="text-xs text-muted-foreground">{client?.name}</p>
+                  <div className="mt-2 h-1.5 rounded-full bg-muted"><div className="h-1.5 rounded-full bg-primary" style={{ width: `${p.progress}%` }} /></div>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">現在のタスク</CardTitle></CardHeader>
+        <CardContent className="space-y-2">
+          {memberTasks.filter((t) => t.status !== "完了").map((t) => {
+            const client = clients.find((c) => c.id === t.clientId);
+            return (
+              <div key={t.id} className="flex items-center gap-3 rounded-lg border p-3">
+                <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium", taskStatusColor(t.status))}>{t.status}</span>
+                <div className="flex-1"><p className="text-sm font-medium">{t.title}</p><p className="text-xs text-muted-foreground">{client?.name}</p></div>
+                <Badge variant={priorityBadgeVariant(t.priority)}>{t.priority}</Badge>
+                <span className={cn("text-xs", isOverdue(t.dueDate) ? "text-red-600 font-bold" : "text-muted-foreground")}>{t.dueDate}</span>
+              </div>
+            );
+          })}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">直近活動履歴</CardTitle></CardHeader>
+        <CardContent>
+          <div className="relative pl-6 space-y-4">
+            <div className="absolute left-[7px] top-2 bottom-2 w-px bg-border" />
+            {activities.map((a) => {
+              const client = clients.find((c) => c.id === a.clientId);
+              return (
+                <div key={a.id} className="relative">
+                  <div className="absolute -left-6 top-1 h-3.5 w-3.5 rounded-full border-2 border-white bg-primary" />
+                  <p className="text-xs text-muted-foreground">{a.date}</p>
+                  <p className="text-sm font-medium">{a.title}</p>
+                  <p className="text-xs text-primary">{client?.name} · {a.type}</p>
+                </div>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// ─── Page: AI Business Assistant ─────────────────────────────────────────────
+
+function AIBusinessAssistantPage({ tasks, projects, clients, members, onNavigate }: { tasks: Task[]; projects: Project[]; clients: Client[]; members: TeamMember[]; onNavigate: NavigateFn }) {
+  const alerts = useMemo(() => {
+    const items: { id: string; type: "danger" | "warning" | "info"; title: string; description: string; action?: () => void; actionLabel?: string }[] = [];
+
+    const overdueTasks = tasks.filter((t) => isOverdue(t.dueDate) && t.status !== "完了");
+    if (overdueTasks.length > 0) {
+      items.push({
+        id: "overdue", type: "danger",
+        title: `期限超過タスクが${overdueTasks.length}件あります`,
+        description: overdueTasks.map((t) => `「${t.title}」（${t.assignee}）`).slice(0, 3).join("、") + (overdueTasks.length > 3 ? " 他" : ""),
+        action: () => onNavigate("task-board"), actionLabel: "タスクボードを確認",
+      });
+    }
+
+    members.forEach((m) => {
+      const count = tasks.filter((t) => t.assigneeId === m.id && t.status !== "完了").length;
+      if (count >= 5) {
+        items.push({
+          id: `load-${m.id}`, type: "warning",
+          title: `${m.name}にタスクが集中しています（${count}件）`,
+          description: "タスクの再分配を検討してください。",
+          action: () => onNavigate("member-detail", { memberId: m.id }), actionLabel: "メンバー詳細",
+        });
+      }
+    });
+
+    clients.forEach((c) => {
+      const daysSince = Math.floor((new Date("2026-08-05").getTime() - new Date(c.lastContact.replace(/\//g, "-")).getTime()) / 86400000);
+      if (daysSince >= 14) {
+        items.push({
+          id: `contact-${c.id}`, type: "warning",
+          title: `${c.name.replace(/株式会社|有限会社|合同会社|医療法人社団 /g, "")}の対応が${daysSince}日間ありません`,
+          description: `最終対応日: ${c.lastContact}。定期フォローアップを推奨します。`,
+          action: () => onNavigate("detail", { clientId: c.id }), actionLabel: "顧問先詳細",
+        });
+      }
+    });
+
+    projects.filter((p) => p.status === "進行中" && p.progress < 30).forEach((p) => {
+      const client = clients.find((c) => c.id === p.clientId);
+      const daysLeft = Math.floor((new Date(p.dueDate.replace(/\//g, "-")).getTime() - new Date("2026-08-05").getTime()) / 86400000);
+      if (daysLeft <= 20) {
+        items.push({
+          id: `stalled-${p.id}`, type: "info",
+          title: `${client?.name.replace(/株式会社|有限会社|合同会社|医療法人社団 /g, "")}の「${p.title}」進捗が停滞`,
+          description: `進捗${p.progress}% · 期限まで${daysLeft}日。`,
+          action: () => onNavigate("detail", { clientId: p.clientId, detailTab: "案件・タスク" }), actionLabel: "案件を確認",
+        });
+      }
+    });
+
+    return items;
+  }, [tasks, projects, clients, members, onNavigate]);
+
+  return (
+    <div className="space-y-6">
+      <Card className="border-primary/20 bg-gradient-to-r from-blue-50 to-white">
+        <CardContent className="flex items-start gap-4 p-6">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Sparkles className="h-6 w-6" /></div>
+          <div>
+            <h2 className="text-lg font-bold">AI 業務アシスタント</h2>
+            <p className="mt-1 text-sm text-muted-foreground">チーム運営上の問題を自動検知し、業務漏れを防止します</p>
+            <div className="mt-3 flex gap-3 text-sm">
+              <span className="text-red-600 font-semibold">{alerts.filter((a) => a.type === "danger").length} 重大</span>
+              <span className="text-yellow-600 font-semibold">{alerts.filter((a) => a.type === "warning").length} 注意</span>
+              <span className="text-blue-600 font-semibold">{alerts.filter((a) => a.type === "info").length} 情報</span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="space-y-3">
+        {alerts.map((a) => (
+          <Card key={a.id} className={cn(a.type === "danger" && "border-red-200", a.type === "warning" && "border-yellow-200")}>
+            <CardContent className="flex gap-4 p-4">
+              <div className={cn("mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
+                a.type === "danger" ? "bg-red-100 text-red-600" : a.type === "warning" ? "bg-yellow-100 text-yellow-700" : "bg-blue-100 text-blue-600"
+              )}>
+                {a.type === "danger" ? <AlertTriangle className="h-4 w-4" /> : a.type === "warning" ? <Clock className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
+              </div>
+              <div className="flex-1">
+                <p className="text-sm font-semibold">{a.title}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{a.description}</p>
+                {a.action && (
+                  <Button size="sm" variant="outline" className="mt-2 h-7 text-xs" onClick={a.action}>{a.actionLabel}</Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+        {alerts.length === 0 && (
+          <div className="py-12 text-center">
+            <CheckCircle2 className="mx-auto h-10 w-10 text-green-500" />
+            <p className="mt-2 font-medium">問題は検出されませんでした</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Page: Client × Assignee Matrix ────────────────────────────────────────
+
+function ClientAssigneeMatrixPage({ members, clients, onNavigate }: { members: TeamMember[]; clients: Client[]; onNavigate: NavigateFn }) {
+  const [deptFilter, setDeptFilter] = useState("all");
+  const [teamFilter, setTeamFilter] = useState("all");
+
+  const filteredMembers = members.filter((m) => {
+    if (deptFilter !== "all" && m.department !== deptFilter) return false;
+    if (teamFilter !== "all" && m.team !== teamFilter) return false;
+    return true;
+  });
+
+  const teams = [...new Set(members.map((m) => m.team))];
+
+  return (
+    <div className="space-y-4">
+      <Card><CardContent className="p-4">
+        <div className="flex flex-wrap gap-2">
+          <Select value={deptFilter} onChange={setDeptFilter} options={[
+            { value: "all", label: "部署: すべて" },
+            ...(["労務1部", "労務2部", "社保部", "総務部"] as Department[]).map((d) => ({ value: d, label: d })),
+          ]} />
+          <Select value={teamFilter} onChange={setTeamFilter} options={[
+            { value: "all", label: "チーム: すべて" },
+            ...teams.map((t) => ({ value: t, label: t })),
+          ]} />
+        </div>
+      </CardContent></Card>
+
+      <Card><CardContent className="p-0 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b bg-muted/40">
+              <th className="sticky left-0 bg-muted/40 px-4 py-3 text-left font-medium min-w-[200px]">顧問先</th>
+              {filteredMembers.map((m) => (
+                <th key={m.id} className="px-3 py-3 text-center font-medium min-w-[80px]">
+                  <button onClick={() => onNavigate("member-detail", { memberId: m.id })} className="hover:text-primary">
+                    <div className="flex h-7 w-7 mx-auto items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{m.avatar}</div>
+                    <p className="mt-1 text-[10px] truncate max-w-[72px]">{m.name.split(" ")[0]}</p>
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {clients.map((c) => (
+              <tr key={c.id} className="border-b hover:bg-muted/20">
+                <td className="sticky left-0 bg-white px-4 py-3">
+                  <button onClick={() => onNavigate("detail", { clientId: c.id })} className="font-medium text-primary hover:underline text-left truncate max-w-[180px] block">
+                    {c.name.replace(/株式会社|有限会社|合同会社|医療法人社団 /g, "")}
+                  </button>
+                </td>
+                {filteredMembers.map((m) => {
+                  const assigned = m.assignedClientIds.includes(c.id);
+                  return (
+                    <td key={m.id} className="px-3 py-3 text-center">
+                      {assigned ? (
+                        <div className="mx-auto flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-primary">
+                          <CheckCircle2 className="h-4 w-4" />
+                        </div>
+                      ) : (
+                        <div className="mx-auto h-7 w-7 rounded-full bg-muted/50" />
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </CardContent></Card>
+      <p className="text-xs text-muted-foreground">● = 担当あり · クリックで詳細画面へ遷移</p>
+    </div>
+  );
+}
+
 // ─── Main App ──────────────────────────────────────────────────────────────
 
 export default function App() {
@@ -2130,6 +3036,8 @@ export default function App() {
   const [clients, setClients] = useState(CLIENTS);
   const [findings, setFindings] = useState(AUDIT_FINDINGS);
   const [tasks, setTasks] = useState(TASKS);
+  const [projects] = useState(PROJECTS);
+  const [members] = useState(MEMBERS);
   const [notifications, setNotifications] = useState(NOTIFICATIONS);
 
   const navigate: NavigateFn = (p, params) => {
@@ -2146,21 +3054,23 @@ export default function App() {
     const finding = findings.find((f) => f.id === findingId);
     if (!finding) return;
     const existing = tasks.find((t) => t.findingId === findingId);
-    if (existing) { navigate("tasks", { clientId: finding.clientId, taskId: existing.id }); return; }
+    if (existing) { navigate("task-board", { clientId: finding.clientId, taskId: existing.id }); return; }
     const newTask: Task = {
       id: `tk${Date.now()}`,
       title: finding.title,
       clientId: finding.clientId,
+      projectId: projects.find((p) => p.clientId === finding.clientId && p.status === "進行中")?.id ?? "p1",
       findingId,
       status: "未着手",
       priority: finding.risk === "高" ? "高" : finding.risk === "中" ? "中" : "低",
       dueDate: "2026/08/25",
-      assignee: "山田 社労士",
+      assigneeId: "m1",
+      assignee: "山田 太郎",
       description: finding.recommendation,
       createdAt: "2026/08/05",
     };
     setTasks((prev) => [newTask, ...prev]);
-    navigate("tasks", { clientId: finding.clientId, taskId: newTask.id });
+    navigate("task-board", { clientId: finding.clientId, taskId: newTask.id });
   };
 
   const handleUpdateTaskStatus = (id: string, status: TaskStatus) => {
@@ -2197,14 +3107,20 @@ export default function App() {
     detail: { title: "顧問先詳細", subtitle: clients.find((c) => c.id === selectedClientId)?.name },
     audit: { title: "AI監査", subtitle: "自動レビュー結果" },
     "audit-detail": { title: "AI監査詳細", subtitle: findings.find((f) => f.id === navParams.findingId)?.title },
-    tasks: { title: "タスク管理", subtitle: `未完了 ${tasks.filter((t) => t.status !== "完了").length}件` },
+    tasks: { title: "タスク一覧", subtitle: `未完了 ${tasks.filter((t) => t.status !== "完了").length}件` },
+    "task-board": { title: "タスクボード", subtitle: "顧客 × 案件 × タスク" },
     notifications: { title: "通知センター", subtitle: `未読 ${unreadCount}件` },
     register: { title: "顧問先登録", subtitle: "新規顧問先の追加" },
     report: { title: "経営者レポート", subtitle: "労務サマリーレポート" },
     timeline: { title: "タイムライン", subtitle: "対応履歴" },
+    "team-dashboard": { title: "チームダッシュボード", subtitle: "管理者向け · チーム稼働状況" },
+    members: { title: "メンバー一覧", subtitle: `${members.length}名` },
+    "member-detail": { title: "メンバー詳細", subtitle: members.find((m) => m.id === navParams.memberId)?.name },
+    "ai-assistant": { title: "AI業務アシスタント", subtitle: "業務漏れ・運用問題の検知" },
+    matrix: { title: "担当マトリクス", subtitle: "顧客 × 担当者" },
   };
 
-  const sidebarPage = ["detail", "audit-detail"].includes(page) ? "clients" : page;
+  const sidebarPage = page;
 
   return (
     <div className="flex min-h-screen bg-slate-50/80">
@@ -2227,6 +3143,9 @@ export default function App() {
               initialTab={navParams.detailTab}
               findings={findings}
               clients={clients}
+              tasks={tasks}
+              projects={projects}
+              members={members}
             />
           )}
           {page === "audit" && <AuditPage findings={findings} onResolve={handleResolve} onNavigate={navigate} />}
@@ -2247,6 +3166,32 @@ export default function App() {
               onUpdateStatus={handleUpdateTaskStatus}
               filterClientId={navParams.clientId}
             />
+          )}
+          {page === "task-board" && (
+            <TaskBoardPage
+              tasks={tasks}
+              projects={projects}
+              clients={clients}
+              members={members}
+              onNavigate={navigate}
+              onUpdateStatus={handleUpdateTaskStatus}
+              filterClientId={navParams.clientId}
+            />
+          )}
+          {page === "team-dashboard" && (
+            <TeamDashboardPage tasks={tasks} projects={projects} clients={clients} members={members} />
+          )}
+          {page === "members" && (
+            <MembersPage members={members} tasks={tasks} projects={projects} clients={clients} onNavigate={navigate} />
+          )}
+          {page === "member-detail" && navParams.memberId && (
+            <MemberDetailPage memberId={navParams.memberId} members={members} tasks={tasks} projects={projects} clients={clients} onNavigate={navigate} />
+          )}
+          {page === "ai-assistant" && (
+            <AIBusinessAssistantPage tasks={tasks} projects={projects} clients={clients} members={members} onNavigate={navigate} />
+          )}
+          {page === "matrix" && (
+            <ClientAssigneeMatrixPage members={members} clients={clients} onNavigate={navigate} />
           )}
           {page === "notifications" && (
             <NotificationCenterPage
