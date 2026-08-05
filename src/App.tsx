@@ -640,6 +640,134 @@ function priorityBadgeVariant(p: TaskPriority): "high" | "medium" | "low" {
 
 type NavigateFn = (page: Page, params?: NavParams) => void;
 
+interface BreadcrumbItem {
+  label: string;
+  page?: Page;
+  params?: NavParams;
+}
+
+function shortClientName(name: string) {
+  return name.replace(/株式会社|有限会社|合同会社|医療法人社団 /g, "").trim();
+}
+
+function buildBreadcrumbs(
+  page: Page,
+  navParams: NavParams,
+  clients: Client[],
+  members: TeamMember[],
+  findings: AuditFinding[]
+): BreadcrumbItem[] {
+  const home: BreadcrumbItem = { label: "ホーム", page: "dashboard" };
+  const client = navParams.clientId ? clients.find((c) => c.id === navParams.clientId) : undefined;
+  const member = navParams.memberId ? members.find((m) => m.id === navParams.memberId) : undefined;
+  const finding = navParams.findingId ? findings.find((f) => f.id === navParams.findingId) : undefined;
+  const clientCrumb = client
+    ? { label: shortClientName(client.name), page: "detail" as Page, params: { clientId: client.id } }
+    : null;
+
+  const trails: Record<Page, BreadcrumbItem[]> = {
+    login: [],
+    dashboard: [home],
+    clients: [home, { label: "顧問先一覧" }],
+    detail: [home, { label: "顧問先一覧", page: "clients" }, { label: client?.name ?? "顧問先詳細" }],
+    audit: [home, { label: "AI監査" }],
+    "audit-detail": clientCrumb
+      ? [home, { label: "顧問先一覧", page: "clients" }, clientCrumb, { label: finding?.title ?? "AI監査詳細" }]
+      : [home, { label: "AI監査", page: "audit" }, { label: finding?.title ?? "AI監査詳細" }],
+    tasks: clientCrumb
+      ? [home, { label: "顧問先一覧", page: "clients" }, clientCrumb, { label: "タスク一覧" }]
+      : [home, { label: "タスクボード", page: "task-board" }, { label: "タスク一覧" }],
+    "task-board": clientCrumb
+      ? [home, { label: "顧問先一覧", page: "clients" }, clientCrumb, { label: "タスクボード" }]
+      : [home, { label: "タスクボード" }],
+    notifications: [home, { label: "通知センター" }],
+    register: [home, { label: "顧問先一覧", page: "clients" }, { label: "新規登録" }],
+    report: clientCrumb
+      ? [home, { label: "顧問先一覧", page: "clients" }, clientCrumb, { label: "経営者レポート" }]
+      : [home, { label: "経営者レポート" }],
+    timeline: [home, { label: "タイムライン" }],
+    "team-dashboard": [home, { label: "チームダッシュボード" }],
+    members: [home, { label: "メンバー一覧" }],
+    "member-detail": [home, { label: "メンバー一覧", page: "members" }, { label: member?.name ?? "メンバー詳細" }],
+    "ai-assistant": [home, { label: "AI業務アシスタント" }],
+    matrix: [home, { label: "担当マトリクス" }],
+  };
+
+  return trails[page] ?? [home];
+}
+
+function PageNavigation({
+  page,
+  navParams,
+  clients,
+  members,
+  findings,
+  onNavigate,
+}: {
+  page: Page;
+  navParams: NavParams;
+  clients: Client[];
+  members: TeamMember[];
+  findings: AuditFinding[];
+  onNavigate: NavigateFn;
+}) {
+  const breadcrumbs = buildBreadcrumbs(page, navParams, clients, members, findings);
+  const parent = breadcrumbs.length > 1 ? breadcrumbs[breadcrumbs.length - 2] : null;
+
+  if (page === "dashboard" || page === "login") {
+    return (
+      <div className="border-b bg-white px-4 py-2 sm:px-6">
+        <nav className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <LayoutDashboard className="h-3.5 w-3.5" />
+          <span className="font-medium text-foreground">ホーム</span>
+        </nav>
+      </div>
+    );
+  }
+
+  return (
+    <div className="border-b bg-white px-4 py-2.5 sm:px-6">
+      <div className="flex items-center gap-3">
+        {parent?.page && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 shrink-0 gap-1.5 px-2.5"
+            onClick={() => onNavigate(parent.page!, parent.params)}
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">戻る</span>
+          </Button>
+        )}
+        <nav aria-label="パンくずリスト" className="min-w-0 flex-1">
+          <ol className="flex flex-wrap items-center gap-1 text-sm">
+            {breadcrumbs.map((crumb, i) => {
+              const isLast = i === breadcrumbs.length - 1;
+              return (
+                <li key={`${crumb.label}-${i}`} className="flex items-center gap-1 min-w-0">
+                  {i > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />}
+                  {crumb.page && !isLast ? (
+                    <button
+                      onClick={() => onNavigate(crumb.page!, crumb.params)}
+                      className="truncate max-w-[140px] sm:max-w-[200px] text-muted-foreground hover:text-primary hover:underline transition-colors"
+                    >
+                      {crumb.label}
+                    </button>
+                  ) : (
+                    <span className={cn("truncate max-w-[160px] sm:max-w-[240px]", isLast ? "font-medium text-foreground" : "text-muted-foreground")}>
+                      {crumb.label}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+      </div>
+    </div>
+  );
+}
+
 // ─── Layout Components ─────────────────────────────────────────────────────
 
 function Sidebar({
@@ -672,9 +800,9 @@ function Sidebar({
     { id: "register", label: "顧問先登録", icon: <UserPlus className="h-4 w-4" /> },
   ];
 
-  const activePage = ["detail", "audit-detail", "member-detail"].includes(current) ? (
-    current === "member-detail" ? "members" : "clients"
-  ) : current === "tasks" ? "task-board" : current;
+  const activePage = ["detail", "audit-detail", "member-detail"].includes(current)
+    ? (current === "member-detail" ? "members" : "clients")
+    : current === "tasks" ? "task-board" : current;
 
   const navBtn = (item: { id: Page; label: string; icon: React.ReactNode; badge?: number }) => (
     <button
@@ -1288,10 +1416,6 @@ function ClientDetailPage({
 
   return (
     <div className="space-y-4">
-      <Button variant="ghost" size="sm" onClick={() => onNavigate("clients")} className="-ml-2">
-        ← 顧問先一覧に戻る
-      </Button>
-
       <Card>
         <CardContent className="p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -1826,10 +1950,6 @@ function AuditDetailPage({
 
   return (
     <div className="space-y-6">
-      <Button variant="ghost" size="sm" onClick={() => onNavigate("audit")} className="-ml-2">
-        <ArrowLeft className="h-4 w-4" /> AI監査一覧に戻る
-      </Button>
-
       <Card className="border-l-4" style={{ borderLeftColor: finding.risk === "高" ? "#ef4444" : finding.risk === "中" ? "#eab308" : "#22c55e" }}>
         <CardContent className="p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -2743,10 +2863,6 @@ function MemberDetailPage({ memberId, members, tasks, projects, clients, onNavig
 
   return (
     <div className="space-y-6">
-      <Button variant="ghost" size="sm" onClick={() => onNavigate("members")} className="-ml-2">
-        <ArrowLeft className="h-4 w-4" /> メンバー一覧に戻る
-      </Button>
-
       <Card>
         <CardContent className="p-6">
           <div className="flex items-start gap-4">
@@ -3132,6 +3248,14 @@ export default function App() {
           unreadCount={unreadCount}
           onNavigate={navigate}
           onLogout={() => setIsLoggedIn(false)}
+        />
+        <PageNavigation
+          page={page}
+          navParams={navParams}
+          clients={clients}
+          members={members}
+          findings={findings}
+          onNavigate={navigate}
         />
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
           {page === "dashboard" && <DashboardPage onNavigate={navigate} tasks={tasks} clients={clients} notifications={notifications} />}
